@@ -1254,7 +1254,7 @@ const TEMAS=[
  en:'Each department of Peru is colored by rainfall: dark blue is little, purple is a lot. In the current month the scale is day by day.',
  de:'Jedes Departement Perus ist nach dem Regen eingefärbt: dunkelblau ist wenig, lila sehr viel. Im aktuellen Monat gilt die Skala Tag für Tag.',
  fr:'Chaque département du Pérou est coloré selon la pluie : bleu foncé, peu ; violet, énormément. Pour le mois en cours, l’échelle est jour par jour.',
- pt:'Cada departamento do Peru é colorido pela chuva: azul-escuro é pouca e roxo é muitíssima. No mês atual a escala é dia a dia.',
+ pt:'Cada departamento do Peru é colorido pela chuva: azul-escuro é pouca e roxo é muitíssima. No mês atual a escala é dia por día.',
  it:'Ogni dipartimento del Perù è colorato in base alla pioggia: blu scuro è poca, viola moltissima. Nel mese corrente la scala è giorno per giorno.'},
 {id:'mareas',sel:'.live-box',
  es:'Aquí ves en vivo la temperatura del mar y el oleaje en Paita, Callao e Ilo. Con El Niño el nivel del mar sube y las olas crecen en la costa.',
@@ -1268,7 +1268,7 @@ const TEMAS=[
  en:'Use this bar to travel through past months, then step day by day through the current month up to today, or switch to Forecast for upcoming months.',
  de:'Mit dieser Leiste reist du durch vergangene Monate, gehst dann Tag für Tag durch den aktuellen Monat bis heute oder wechselst zur Prognose.',
  fr:'Cette barre te fait voyager dans les mois passés, puis jour par jour dans le mois en cours jusqu’à aujourd’hui, ou passe à Prévision.',
- pt:'Com esta barra você viaja pelos meses passados, avança dia a dia no mês atual até hoje, ou muda para Previsão.',
+ pt:'Com esta barra você viaja pelos meses passados, avança dia dia no mês atual até hoje, ou muda para Previsão.',
  it:'Con questa barra viaggi nei mesi passati, avanzi giorno per giorno nel mese attuale fino a oggi, oppure passi a Previsione.'}
 ];
 
@@ -1396,6 +1396,10 @@ let lang='es', voiceOn=false, hasIntroduced=false, introPhase=false, step=0, spk
 let lastSpokenKey = '';
 let currentSpokenText = '';
 let charOffset = 0;
+let chunkStartTime = 0;
+let chunkBaseOffset = 0;
+let chunkTextLen = 0;
+let gotBoundary = false;
 
 const ox=id=>document.getElementById(id), panel=ox('oxPanel');
 try{
@@ -1479,8 +1483,17 @@ function stop(){
 
 function pauseSpeech(){
   if(!spk || isPaused) return;
+  // Si el navegador no disparó onboundary, estimamos la posición por tiempo transcurrido (~14 caracteres/seg)
+  if(!gotBoundary && chunkStartTime > 0){
+    const elapsedSec = (Date.now() - chunkStartTime) / 1000;
+    const estChars = Math.floor(elapsedSec * 14);
+    const estPos = Math.min(currentSpokenText.length, chunkBaseOffset + estChars);
+    const nextSpace = currentSpokenText.indexOf(' ', estPos);
+    charOffset = nextSpace > -1 ? nextSpace + 1 : estPos;
+  }
   isPaused = true;
-  try{ speechSynthesis.pause(); }catch(e){}
+  speechToken++;
+  try{ speechSynthesis.cancel(); }catch(e){}
   ox('oxOrb').classList.remove('spk');
   syncAudioControls();
 }
@@ -1488,26 +1501,24 @@ function pauseSpeech(){
 function resumeSpeech(){
   if(!isPaused) return;
   isPaused = false;
-  ox('oxOrb').classList.add('spk');
-  syncAudioControls();
+  const fullText = currentSpokenText || topic(step).text;
+  const safeOffset = Math.max(0, Math.min(charOffset, fullText.length));
+  const remaining = fullText.slice(safeOffset).trim();
 
-  // Si el navegador mantiene la cola pausada de forma nativa, reanuda directo
-  if(speechSynthesis.paused){
-    try{
-      speechSynthesis.resume();
-      return;
-    }catch(e){}
-  }
-
-  // Respaldo: si el navegador descartó el estado pausado, continúa desde la última palabra
-  const textToResume = currentSpokenText || topic(step).text;
-  const remaining = textToResume.slice(charOffset).trim();
   if(!remaining){
-    stop();
+    if(introPhase){
+      introPhase = false;
+      const myToken = ++speechToken;
+      speakContent(topic(step), myToken);
+    } else {
+      stop();
+    }
     return;
   }
+
   const myToken = ++speechToken;
-  speakTextChunk(remaining, charOffset, textToResume, myToken, introPhase);
+  setSpk(true);
+  speakTextChunk(remaining, safeOffset, fullText, myToken, introPhase);
 }
 
 function note(t){ox('oxNote').textContent=t||''}
@@ -1528,8 +1539,14 @@ function speakTextChunk(chunkText, baseOffset, fullText, token, isIntro){
   else if(vs.length) note('Tu dispositivo no tiene voz instalada para este idioma; se muestra el texto.');
 
   currentSpokenText = fullText;
+  chunkBaseOffset = baseOffset;
+  chunkTextLen = chunkText.length;
+  gotBoundary = false;
+  chunkStartTime = Date.now();
+
   u.onboundary = (e) => {
     if(token === speechToken && typeof e.charIndex === 'number'){
+      gotBoundary = true;
       charOffset = baseOffset + e.charIndex;
     }
   };
@@ -1537,6 +1554,7 @@ function speakTextChunk(chunkText, baseOffset, fullText, token, isIntro){
     if(token === speechToken){
       introPhase = isIntro;
       isPaused = false;
+      chunkStartTime = Date.now();
       setSpk(true);
     }
   };
@@ -1618,7 +1636,6 @@ ox('oxClose').onclick=closeP;
 ox('oxPrev').onclick=()=>show(step-1, voiceOn && !isPaused);
 ox('oxNext').onclick=()=>show(step+1, voiceOn && !isPaused);
 
-// Botón central Play / Pausa sin reiniciar desde 0
 ox('oxPlay').onclick=()=>{
   if(spk && !isPaused){
     pauseSpeech();
@@ -1634,7 +1651,6 @@ ox('oxPlay').onclick=()=>{
   startSpeaking(needIntro);
 };
 
-// Botón superior de altavoz sincronizado con pausa/reanudar
 ox('oxVoice').onclick=()=>{
   if(spk && !isPaused){
     pauseSpeech();
@@ -1666,7 +1682,6 @@ function onDashboardStateChanged(){
   const tp = topic(step);
   ox('oxText').textContent = tp.text;
 
-  // Si está pausado, actualiza el texto preparado pero NO arranca ni reinicia la voz
   if(isPaused){
     currentSpokenText = tp.text;
     charOffset = 0;
