@@ -1260,7 +1260,7 @@ const TEMAS=[
  es:'Aquí ves en vivo la temperatura del mar y el oleaje en Paita, Callao e Ilo. Con El Niño el nivel del mar sube y las olas crecen en la costa.',
  en:'Here you see live sea temperature and waves at Paita, Callao and Ilo. During El Niño the sea level rises and waves grow along the coast.',
  de:'Hier siehst du live Meerestemperatur und Wellen in Paita, Callao und Ilo. Bei El Niño steigt der Meeresspiegel und die Wellen werden höher.',
- fr:'Ici, tu vois en direct la température de la mer et les vagues à Paita, Callao et Ilo. Avec El Niño, le niveau de la mer monte et les vagues grossissent.',
+ fr:'Ici, tu vois en direct la température de la mer et les vagues à Paita, Callao e Ilo. Avec El Niño, le niveau de la mer monte et les vagues grossissent.',
  pt:'Aqui você vê ao vivo a temperatura do mar e as ondas em Paita, Callao e Ilo. Com o El Niño, o nível do mar sobe e as ondas crescem na costa.',
  it:'Qui vedi in diretta temperatura del mare e onde a Paita, Callao e Ilo. Con El Niño il livello del mare sale e le onde crescono lungo la costa.'},
 {id:'tiempo',sel:'footer',
@@ -1292,7 +1292,7 @@ const TXT_SIMPLE = {
       'Hay El Niño débil: el mar está algo tibio, pero sin cambios extremos.',
       'Hay El Niño moderado: sube el calor en la costa y el oleaje.',
       'Hay El Niño muy fuerte: el mar está muy caliente y la marea está alta en la costa.',
-      'Hay El Niño Costero: el mar frente a Perú está muy caliente y provoca lluvias en el norte.',
+      'Hay El Niño Costero: el mar frente a Perú está muy caliente y provoca lluvias en la norte.',
       'Hay La Niña: el mar está más frío de lo normal y hace más fresco en la costa.'
     ],
     tpl: (fecha, dep, temp, lluviaTxt, marTxt) =>
@@ -1392,8 +1392,11 @@ const TXT_SIMPLE = {
 
 const KEYS=['neutro','debil','moderado','fuerte','costero','nina'];
 
-let lang='es', voiceOn=false, hasIntroduced=false, introPhase=false, step=0, spk=false, hl=null, speechToken=0;
+let lang='es', voiceOn=false, hasIntroduced=false, introPhase=false, step=0, spk=false, isPaused=false, hl=null, speechToken=0;
 let lastSpokenKey = '';
+let currentSpokenText = '';
+let charOffset = 0;
+
 const ox=id=>document.getElementById(id), panel=ox('oxPanel');
 try{
   const saved=localStorage.getItem('oxLang');
@@ -1433,7 +1436,6 @@ function topic(i){
   };
 }
 
-// Clave de variables relevantes según la viñeta activa para detectar cambios reales
 function getStepVarSignature(idx){
   const id = TEMAS[idx]?.id;
   const dep = getActiveDep();
@@ -1453,22 +1455,59 @@ function getStepVarSignature(idx){
 }
 
 function syncAudioControls(){
-  ox('oxVoice').textContent = voiceOn ? '🔊' : '🔇';
-  ox('oxPlay').textContent  = spk ? '⏸' : '▶';
-  ox('oxPlay').title        = spk ? 'Pausar lectura' : 'Escuchar explicación';
+  ox('oxVoice').textContent = (voiceOn && !isPaused) ? '🔊' : '🔇';
+  ox('oxPlay').textContent  = (spk && !isPaused) ? '⏸' : '▶';
+  ox('oxPlay').title        = (spk && !isPaused) ? 'Pausar lectura' : (isPaused ? 'Reanudar lectura' : 'Escuchar explicación');
 }
 
 function setSpk(v){
   spk=v;
-  ox('oxOrb').classList.toggle('spk',v);
+  if(!v) isPaused=false;
+  ox('oxOrb').classList.toggle('spk', v && !isPaused);
   syncAudioControls();
 }
 
 function stop(){
   speechToken++;
   introPhase = false;
+  isPaused = false;
+  charOffset = 0;
+  currentSpokenText = '';
   try{speechSynthesis.cancel()}catch(e){}
   setSpk(false);
+}
+
+function pauseSpeech(){
+  if(!spk || isPaused) return;
+  isPaused = true;
+  try{ speechSynthesis.pause(); }catch(e){}
+  ox('oxOrb').classList.remove('spk');
+  syncAudioControls();
+}
+
+function resumeSpeech(){
+  if(!isPaused) return;
+  isPaused = false;
+  ox('oxOrb').classList.add('spk');
+  syncAudioControls();
+
+  // Si el navegador mantiene la cola pausada de forma nativa, reanuda directo
+  if(speechSynthesis.paused){
+    try{
+      speechSynthesis.resume();
+      return;
+    }catch(e){}
+  }
+
+  // Respaldo: si el navegador descartó el estado pausado, continúa desde la última palabra
+  const textToResume = currentSpokenText || topic(step).text;
+  const remaining = textToResume.slice(charOffset).trim();
+  if(!remaining){
+    stop();
+    return;
+  }
+  const myToken = ++speechToken;
+  speakTextChunk(remaining, charOffset, textToResume, myToken, introPhase);
 }
 
 function note(t){ox('oxNote').textContent=t||''}
@@ -1478,26 +1517,41 @@ function getVoice(){
   return vs.find(x=>x.lang.replace('_','-')===code)||vs.find(x=>x.lang.toLowerCase().startsWith(lang))||null;
 }
 
-// Lee únicamente el contenido de la viñeta actual (desde 0)
-function speakContent(tp, token){
+function speakTextChunk(chunkText, baseOffset, fullText, token, isIntro){
   if(!voiceOn || token !== speechToken) return;
   const vs = speechSynthesis.getVoices();
   const v = getVoice();
-  const u = new SpeechSynthesisUtterance(tp.text);
+  const u = new SpeechSynthesisUtterance(chunkText);
   u.lang = LC[lang];
   u.rate = .96;
   if(v) u.voice = v;
   else if(vs.length) note('Tu dispositivo no tiene voz instalada para este idioma; se muestra el texto.');
 
-  lastSpokenKey = getStepVarSignature(step);
+  currentSpokenText = fullText;
+  u.onboundary = (e) => {
+    if(token === speechToken && typeof e.charIndex === 'number'){
+      charOffset = baseOffset + e.charIndex;
+    }
+  };
   u.onstart = () => {
     if(token === speechToken){
-      introPhase = false;
+      introPhase = isIntro;
+      isPaused = false;
       setSpk(true);
     }
   };
-  u.onend = u.onerror = () => {
-    if(token === speechToken){
+  u.onend = () => {
+    if(token !== speechToken || isPaused) return;
+    charOffset = 0;
+    if(isIntro){
+      introPhase = false;
+      speakContent(topic(step), token);
+    } else {
+      setSpk(false);
+    }
+  };
+  u.onerror = () => {
+    if(token === speechToken && !isPaused){
       introPhase = false;
       setSpk(false);
     }
@@ -1505,37 +1559,22 @@ function speakContent(tp, token){
   speechSynthesis.speak(u);
 }
 
-// Inicia lectura: si es la primera vez, dice la presentación inamovible y luego lee la viñeta vigente
+function speakContent(tp, token){
+  if(!voiceOn || token !== speechToken) return;
+  lastSpokenKey = getStepVarSignature(step);
+  charOffset = 0;
+  speakTextChunk(tp.text, 0, tp.text, token, false);
+}
+
 function startSpeaking(withIntro=false){
   note('');
   if(!('speechSynthesis' in window)){note('Tu navegador no admite voz.');return;}
   stop();
   const myToken = ++speechToken;
-  const v = getVoice();
 
   if(withIntro){
-    introPhase = true;
-    const uIntro = new SpeechSynthesisUtterance(INTRO_ONCE[lang] || INTRO_ONCE.es);
-    uIntro.lang = LC[lang];
-    uIntro.rate = .96;
-    if(v) uIntro.voice = v;
-
-    uIntro.onstart = () => {
-      if(myToken === speechToken) setSpk(true);
-    };
-    uIntro.onend = () => {
-      if(myToken !== speechToken) return;
-      introPhase = false;
-      // Al acabar el saludo inamovible, lee desde 0 el texto actualizado de la viñeta actual
-      speakContent(topic(step), myToken);
-    };
-    uIntro.onerror = () => {
-      if(myToken === speechToken){
-        introPhase = false;
-        setSpk(false);
-      }
-    };
-    speechSynthesis.speak(uIntro);
+    const introTxt = INTRO_ONCE[lang] || INTRO_ONCE.es;
+    speakTextChunk(introTxt, 0, introTxt, myToken, true);
   } else {
     speakContent(topic(step), myToken);
   }
@@ -1576,63 +1615,71 @@ ox('oxOrb').onclick=()=>{
   else { panel.classList.add('open'); show(0, false); }
 };
 ox('oxClose').onclick=closeP;
-ox('oxPrev').onclick=()=>show(step-1, voiceOn);
-ox('oxNext').onclick=()=>show(step+1, voiceOn);
+ox('oxPrev').onclick=()=>show(step-1, voiceOn && !isPaused);
+ox('oxNext').onclick=()=>show(step+1, voiceOn && !isPaused);
 
+// Botón central Play / Pausa sin reiniciar desde 0
 ox('oxPlay').onclick=()=>{
-  if(spk){
-    voiceOn=false;
-    stop();
-    note('');
+  if(spk && !isPaused){
+    pauseSpeech();
     return;
   }
-  voiceOn=true;
+  voiceOn = true;
+  if(isPaused){
+    resumeSpeech();
+    return;
+  }
   const needIntro = !hasIntroduced;
   if(needIntro) hasIntroduced = true;
   startSpeaking(needIntro);
 };
 
+// Botón superior de altavoz sincronizado con pausa/reanudar
 ox('oxVoice').onclick=()=>{
-  if(voiceOn || spk){
-    voiceOn=false;
-    stop();
-    note('');
+  if(spk && !isPaused){
+    pauseSpeech();
   } else {
-    voiceOn=true;
-    const needIntro = !hasIntroduced;
-    if(needIntro) hasIntroduced = true;
-    startSpeaking(needIntro);
+    voiceOn = true;
+    if(isPaused){
+      resumeSpeech();
+    } else {
+      const needIntro = !hasIntroduced;
+      if(needIntro) hasIntroduced = true;
+      startSpeaking(needIntro);
+    }
   }
 };
 
 ox('oxLang').onchange=e=>{
   lang=e.target.value;
   try{localStorage.setItem('oxLang',lang)}catch(x){}
-  show(step, voiceOn);
+  show(step, voiceOn && !isPaused);
 };
 if('speechSynthesis' in window) speechSynthesis.onvoiceschanged=()=>{};
 
-// Sincronización en tiempo real cuando cambia cualquier variable o departamento en la interfaz
 function onDashboardStateChanged(){
   if(!panel.classList.contains('open')) return;
   const newSig = getStepVarSignature(step);
   if(newSig === lastSpokenKey) return;
   lastSpokenKey = newSig;
 
-  // Actualiza siempre el texto visible al instante (ej. de Piura a Loreto)
   const tp = topic(step);
   ox('oxText').textContent = tp.text;
 
-  // Si está diciendo la presentación inicial, NO la corta: la deja terminar y luego lee el nuevo texto
+  // Si está pausado, actualiza el texto preparado pero NO arranca ni reinicia la voz
+  if(isPaused){
+    currentSpokenText = tp.text;
+    charOffset = 0;
+    return;
+  }
+
   if(introPhase) return;
 
-  // Si está leyendo la redacción de la viñeta y cambió una variable relevante, corta a mitad y empieza de 0
-  if(voiceOn || spk){
+  if(voiceOn && spk){
     startSpeaking(false);
   }
 }
 
-// Observa los elementos del DOM que cambian con departamento, fecha, indicadores y puertos en vivo
 const obsTargets = ['lblDepRain','srain','s34','s12','ssoi','smarea','soleaje','status','date','liveText'];
 const domObserver = new MutationObserver(() => onDashboardStateChanged());
 obsTargets.forEach(id => {
@@ -1648,11 +1695,12 @@ const g=ox('oxCv').getContext('2d'),P=[];
 for(let i=0;i<64;i++){const y=1-2*(i+.5)/64,r=Math.sqrt(1-y*y),t=i*2.399963;P.push([Math.cos(t)*r,y,Math.sin(t)*r])}
 let ang=0;
 (function loop(){
-  const c=68,R=58*(spk?1+.04*Math.sin(Date.now()/120):1);
+  const activeAnim = spk && !isPaused;
+  const c=68,R=58*(activeAnim?1+.04*Math.sin(Date.now()/120):1);
   g.clearRect(0,0,136,136);
   const gr=g.createRadialGradient(c-18,c-20,6,c,c,R);gr.addColorStop(0,'#cfd6de');gr.addColorStop(1,'#59626f');
   g.fillStyle=gr;g.beginPath();g.arc(c,c,R,0,7);g.fill();
-  ang+=spk?.035:.008;const ca=Math.cos(ang),sa=Math.sin(ang);
+  ang+=activeAnim?.035:.008;const ca=Math.cos(ang),sa=Math.sin(ang);
   P.forEach(([x,y,z])=>{const X=x*ca+z*sa,Z=-x*sa+z*ca;if(Z<-.1)return;
     g.fillStyle=`rgba(125,211,252,${.35+.65*Z})`;g.beginPath();g.arc(c+X*R*.94,c+y*R*.94,1.2+1.8*Z,0,7);g.fill()});
   requestAnimationFrame(loop);
