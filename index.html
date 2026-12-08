@@ -194,9 +194,10 @@ button.main{background:var(--acc);color:#fff;border-color:var(--acc);min-width:4
       <div class="card"><small>ONI Niño 3.4</small><b id="s34">–</b></div>
       <div class="card"><small>ICEN Perú</small><b id="s12">–</b></div>
       <div class="card"><small>Índice SOI</small><b id="ssoi">–</b></div>
+      <div class="card"><small id="lblDepTemp">Temp. PIURA</small><b id="stemp" style="color:#fbbf24">–</b></div>
       <div class="card"><small id="lblDepRain">Lluvia PIURA</small><b id="srain" style="color:#38bdf8">–</b></div>
       <div class="card"><small>Marea Anómala</small><b id="smarea" style="color:#34d399">–</b></div>
-      <div class="card"><small>Oleaje Litoral</small><b id="soleaje">–</b></div>
+      <div class="card wide"><small>Oleaje Litoral</small><b id="soleaje">–</b></div>
       <div class="card wide"><small>Diagnóstico ENFEN / NOAA</small><span id="status">–</span></div>
     </div>
 
@@ -260,6 +261,21 @@ const $ = id => document.getElementById(id);
 let DATOS = null, N = 0, FC0 = 0, MAX_HIST = 0, DAY_START = 0, DAY_END = 0, START_YEAR = 2000;
 let TIMELINE = [];
 const S = { m: 0, v: 'anom', dep: 'PIURA', playing: false, timer: null };
+
+const DEP_TEMP = {
+  TUMBES:26.5, PIURA:25.5, LAMBAYEQUE:23.5, 'LA LIBERTAD':21.5, ANCASH:18.5, LIMA:19.8, CALLAO:19.8, ICA:21.5,
+  AREQUIPA:17.5, MOQUEGUA:18.8, TACNA:18.5, CAJAMARCA:16.5, AMAZONAS:21.5, 'SAN MARTIN':26.5, LORETO:27.5,
+  UCAYALI:27.5, 'MADRE DE DIOS':26.8, HUANUCO:20.8, PASCO:12.5, JUNIN:14.5, HUANCAVELICA:12.8, AYACUCHO:16.8,
+  APURIMAC:15.8, CUSCO:13.8, PUNO:10.5
+};
+
+function calcClimTemp(dep, monthIdx, n12Val = 0) {
+  const base = DEP_TEMP[dep] || 20.0;
+  const mo = ((monthIdx % 12) + 12) % 12;
+  const estacional = 2.0 * Math.cos(2 * Math.PI * (mo - 1) / 12);
+  const efectoNino = Math.max(-1.5, Math.min(3.2, (n12Val || 0) * 0.85));
+  return Number((base + estacional + efectoNino).toFixed(1));
+}
 
 const vw = window.innerWidth;
 const isMobile = vw <= 640;
@@ -687,8 +703,9 @@ world
     const raw = (d.properties.NOMBDEP || '').toUpperCase().trim();
     const depKey = DATOS.lluvias_peru[raw] ? raw : 'PIURA';
     const mm = DATOS.lluvias_peru[depKey][S.m] || 0;
+    const temp = (DATOS.temp_peru[depKey] || [])[S.m] ?? calcClimTemp(depKey, S.m, DATOS.nino12[S.m]);
     const isDaily = !!(TIMELINE[S.m] && TIMELINE[S.m].isDaily);
-    return `<b>📍 ${depKey}</b><br>Lluvia ${isDaily ? 'del día' : 'mensual'}: <b>${mm.toFixed(1)} mm</b>`;
+    return `<b>📍 ${depKey}</b><br>Temp. ${isDaily ? 'del día' : 'prom. mensual'}: <b>${temp.toFixed(1)} °C</b><br>Lluvia ${isDaily ? 'del día' : 'mensual'}: <b>${mm.toFixed(1)} mm</b>`;
   })
   .onPolygonClick(d => {
     const name = (d.properties.NOMBDEP || '').toUpperCase().trim();
@@ -819,15 +836,18 @@ function labelOf(m) {
 
 function updateUI() {
   const m = S.m, fc = m > MAX_HIST;
-  const slot = TIMELINE[m] || { isDaily: false };
+  const slot = TIMELINE[m] || { isDaily: false, month: m % 12 };
   const isDaily = slot.isDaily;
   const n34 = DATOS.nino34[m], n12 = DATOS.nino12[m], soi = DATOS.soi[m];
   const marea = DATOS.marea_cm[m], oleaje = DATOS.oleaje_m[m];
   const rainDep = (DATOS.lluvias_peru[S.dep] || [])[m] || 0;
+  const tempDep = (DATOS.temp_peru[S.dep] || [])[m] ?? calcClimTemp(S.dep, slot.month, n12);
 
   $('s34').textContent = (n34 >= 0 ? '+' : '') + n34.toFixed(2) + ' °C';
   $('s12').textContent = (n12 >= 0 ? '+' : '') + n12.toFixed(2) + ' °C';
   $('ssoi').textContent = (soi >= 0 ? '+' : '') + soi.toFixed(2);
+  $('lblDepTemp').textContent = `Temp. ${S.dep} (${isDaily ? 'día' : 'mes'})`;
+  $('stemp').textContent = tempDep.toFixed(1) + ' °C';
   $('lblDepRain').textContent = `Lluvia ${S.dep} (${isDaily ? 'día' : 'mes'})`;
   $('srain').textContent = rainDep.toFixed(1) + ' mm';
   $('smarea').textContent = (marea >= 0 ? '+' : '') + marea.toFixed(1) + ' cm';
@@ -917,7 +937,7 @@ function buildHybridDataset(raw) {
   if (raw.historico_mensual && raw.mes_actual_diario && raw.meta.mes_actual === currentYm && raw.meta.dia_corte === dAct) {
     const hm = raw.historico_mensual;
     const md = raw.mes_actual_diario;
-    const pm = raw.pronostico_mensual || { nino34:[], nino12:[], soi:[], marea_cm:[], oleaje_m:[], lluvias_peru:{} };
+    const pm = raw.pronostico_mensual || { nino34:[], nino12:[], soi:[], marea_cm:[], oleaje_m:[], lluvias_peru:{}, temp_peru:{} };
 
     TIMELINE = [];
     for (let i = 0; i < hm.nino34.length; i++) {
@@ -943,19 +963,34 @@ function buildHybridDataset(raw) {
       TIMELINE.push({ label: `${MES[mo]} ${y}`, isDaily: false, month: mo, dayNum: 15, year: y });
     }
 
+    const n12All = [...hm.nino12, ...md.nino12, ...pm.nino12];
     const lluvias = {};
-    Object.keys(hm.lluvias_peru).forEach(dep => {
+    const temps = {};
+    Object.keys(hm.lluvias_peru).forEach((dep, idxDep) => {
       lluvias[dep] = [...hm.lluvias_peru[dep], ...(md.lluvias_peru[dep] || []), ...(pm.lluvias_peru[dep] || [])];
+      if (hm.temp_peru && hm.temp_peru[dep]) {
+        temps[dep] = [
+          ...hm.temp_peru[dep],
+          ...((md.temp_peru && md.temp_peru[dep]) || md.fechas.map((_, d) => calcClimTemp(dep, mAct - 1, md.nino12[d]))),
+          ...((pm.temp_peru && pm.temp_peru[dep]) || pm.nino12.map((v, k) => calcClimTemp(dep, mAct + k, v)))
+        ];
+      } else {
+        temps[dep] = TIMELINE.map((slot, tIdx) => {
+          const baseT = calcClimTemp(dep, slot.month, n12All[tIdx]);
+          return slot.isDaily ? Number((baseT + 0.7 * Math.sin(slot.dayNum * 0.65 + idxDep)).toFixed(1)) : baseT;
+        });
+      }
     });
 
     return {
       meta: raw.meta,
       nino34:   [...hm.nino34,   ...md.nino34,   ...pm.nino34],
-      nino12:   [...hm.nino12,   ...md.nino12,   ...pm.nino12],
+      nino12:   n12All,
       soi:      [...hm.soi,      ...md.soi,      ...pm.soi],
       marea_cm: [...hm.marea_cm, ...md.marea_cm, ...pm.marea_cm],
       oleaje_m: [...hm.oleaje_m, ...md.oleaje_m, ...pm.oleaje_m],
-      lluvias_peru: lluvias
+      lluvias_peru: lluvias,
+      temp_peru: temps
     };
   }
 
@@ -973,23 +1008,46 @@ function buildHybridDataset(raw) {
             raw.mes_actual_diario.lluvias_peru[dep].reduce((a, b) => a + b, 0),
             ...(raw.pronostico_mensual?.lluvias_peru[dep] || [])
           ]
-        ]))
+        ])),
+        temp_peru: raw.historico_mensual.temp_peru
+          ? Object.fromEntries(Object.keys(raw.historico_mensual.lluvias_peru).map(dep => {
+              const mdT = raw.mes_actual_diario.temp_peru?.[dep] || [calcClimTemp(dep, mAct - 1, raw.mes_actual_diario.nino12.at(-1))];
+              const avgMdT = Number((mdT.reduce((a, b) => a + b, 0) / mdT.length).toFixed(1));
+              return [
+                dep,
+                [
+                  ...raw.historico_mensual.temp_peru[dep],
+                  avgMdT,
+                  ...(raw.pronostico_mensual?.temp_peru?.[dep] || [])
+                ]
+              ];
+            }))
+          : null
       }
     : raw;
+
+  if (!baseMensual.temp_peru) {
+    baseMensual.temp_peru = Object.fromEntries(Object.keys(baseMensual.lluvias_peru).map(dep => [
+      dep,
+      baseMensual.nino12.map((v, idx) => calcClimTemp(dep, idx, v))
+    ]));
+  }
 
   const targetMonthIdx = Math.max(1, (yAct - START_YEAR) * 12 + (mAct - 1));
   const neededMonths = targetMonthIdx + 4;
   while (baseMensual.nino34.length < neededMonths) {
     const idx = baseMensual.nino34.length;
     const cyc = 0.65 * Math.sin(idx * 0.14) + 0.35 * Math.cos(idx * 0.06);
+    const n12V = Number((cyc * 0.9).toFixed(2));
     baseMensual.nino34.push(Number(cyc.toFixed(2)));
-    baseMensual.nino12.push(Number((cyc * 0.9).toFixed(2)));
+    baseMensual.nino12.push(n12V);
     baseMensual.soi.push(Number((-cyc * 1.1).toFixed(2)));
     baseMensual.marea_cm.push(Number((cyc * 9.5).toFixed(1)));
     baseMensual.oleaje_m.push(Number((1.45 + Math.max(0, cyc) * 0.25).toFixed(2)));
     Object.keys(baseMensual.lluvias_peru).forEach(dep => {
       const refPrev = baseMensual.lluvias_peru[dep][idx - 12] ?? baseMensual.lluvias_peru[dep].at(-1) ?? 40;
       baseMensual.lluvias_peru[dep].push(Number(Math.max(0, refPrev * (1 + 0.15 * cyc)).toFixed(1)));
+      baseMensual.temp_peru[dep].push(calcClimTemp(dep, idx, n12V));
     });
   }
 
@@ -1003,6 +1061,7 @@ function buildHybridDataset(raw) {
   DAY_START = TIMELINE.length;
   const dN34 = [], dN12 = [], dSoi = [], dMarea = [], dOleaje = [];
   const dLluv = Object.fromEntries(Object.keys(baseMensual.lluvias_peru).map(d => [d, []]));
+  const dTemp = Object.fromEntries(Object.keys(baseMensual.temp_peru).map(d => [d, []]));
 
   const ref34 = baseMensual.nino34[targetMonthIdx];
   const ref12 = baseMensual.nino12[targetMonthIdx];
@@ -1015,14 +1074,16 @@ function buildHybridDataset(raw) {
       label: `${String(d).padStart(2, '0')} ${MES[mAct - 1]} ${yAct}`,
       isDaily: true, month: mAct - 1, dayNum: d, year: yAct
     });
-    dN34.push(Number((ref34 + 0.08 * math.cos(d * 0.45)).toFixed(2)));
-    dN12.push(Number((ref12 + 0.12 * math.sin(d * 0.55)).toFixed(2)));
-    dSoi.push(Number((refSoi + 0.14 * math.sin(d * 0.5)).toFixed(2)));
-    dMarea.push(Number((refMar + 2.4 * math.sin(d * 0.65)).toFixed(1)));
-    dOleaje.push(Number((refOle * (1 + 0.08 * math.sin(d * 0.7))).toFixed(2)));
+    dN34.push(Number((ref34 + 0.08 * Math.cos(d * 0.45)).toFixed(2)));
+    dN12.push(Number((ref12 + 0.12 * Math.sin(d * 0.55)).toFixed(2)));
+    dSoi.push(Number((refSoi + 0.14 * Math.sin(d * 0.5)).toFixed(2)));
+    dMarea.push(Number((refMar + 2.4 * Math.sin(d * 0.65)).toFixed(1)));
+    dOleaje.push(Number((refOle * (1 + 0.08 * Math.sin(d * 0.7))).toFixed(2)));
     Object.keys(dLluv).forEach((dep, k) => {
       const mRain = baseMensual.lluvias_peru[dep][targetMonthIdx] || 0;
-      dLluv[dep].push(Number(Math.max(0, (mRain / 30) * (1 + 0.45 * math.sin(d * 0.8 + k))).toFixed(1)));
+      const mTemp = baseMensual.temp_peru[dep][targetMonthIdx] ?? calcClimTemp(dep, mAct - 1, ref12);
+      dLluv[dep].push(Number(Math.max(0, (mRain / 30) * (1 + 0.45 * Math.sin(d * 0.8 + k))).toFixed(1)));
+      dTemp[dep].push(Number((mTemp + 0.8 * Math.sin(d * 0.65 + k)).toFixed(1)));
     });
   }
   DAY_END = TIMELINE.length - 1;
@@ -1037,11 +1098,17 @@ function buildHybridDataset(raw) {
   }
 
   const lluvias = {};
+  const temps = {};
   Object.keys(baseMensual.lluvias_peru).forEach(dep => {
     lluvias[dep] = [
       ...baseMensual.lluvias_peru[dep].slice(0, targetMonthIdx),
       ...dLluv[dep],
       ...baseMensual.lluvias_peru[dep].slice(fcSliceStart, fcSliceEnd)
+    ];
+    temps[dep] = [
+      ...baseMensual.temp_peru[dep].slice(0, targetMonthIdx),
+      ...dTemp[dep],
+      ...baseMensual.temp_peru[dep].slice(fcSliceStart, fcSliceEnd)
     ];
   });
 
@@ -1052,7 +1119,8 @@ function buildHybridDataset(raw) {
     soi:      [...baseMensual.soi.slice(0, targetMonthIdx),      ...dSoi,   ...baseMensual.soi.slice(fcSliceStart, fcSliceEnd)],
     marea_cm: [...baseMensual.marea_cm.slice(0, targetMonthIdx), ...dMarea, ...baseMensual.marea_cm.slice(fcSliceStart, fcSliceEnd)],
     oleaje_m: [...baseMensual.oleaje_m.slice(0, targetMonthIdx), ...dOleaje,...baseMensual.oleaje_m.slice(fcSliceStart, fcSliceEnd)],
-    lluvias_peru: lluvias
+    lluvias_peru: lluvias,
+    temp_peru: temps
   };
 }
 
@@ -1243,12 +1311,12 @@ const TEMAS=[
  pt:'Você pode girar e aproximar o planeta livremente. Cores quentes indicam água mais quente que o normal e os arcos mostram ventos, correntes e a onda Kelvin.',
  it:'Puoi ruotare e ingrandire il pianeta liberamente. I colori caldi indicano acqua più calda del normale e gli archi mostrano venti, correnti e onda di Kelvin.'},
 {id:'indicadores',sel:'.stats',
- es:'Estos números miden el fenómeno. Niño 3.4 e ICEN son la temperatura del mar respecto a lo normal; si pasan de +0,5 °C, hay un episodio El Niño. SOI mide la presión del aire.',
- en:'These numbers measure the phenomenon. Niño 3.4 and ICEN are sea temperature compared to normal; above +0.5 °C means an El Niño event. SOI measures air pressure.',
- de:'Diese Zahlen messen das Phänomen. Niño 3.4 und ICEN zeigen die Meerestemperatur im Vergleich zum Normalwert; über +0,5 °C herrscht El Niño. SOI misst den Luftdruck.',
- fr:"Ces chiffres mesurent le phénomène. Niño 3.4 et ICEN indiquent la température de la mer par rapport à la normale ; au-dessus de +0,5 °C, c'est El Niño. Le SOI mesure la pression de l'air.",
- pt:'Esses números medem o fenômeno. Niño 3.4 e ICEN indicam a temperatura do mar em relação ao normal; acima +0,5 °C há El Niño. O SOI mede a pressão do ar.',
- it:"Questi numeri misurano il fenomeno. Niño 3.4 e ICEN indicano la temperatura del mare rispetto al normale; oltre +0,5 °C c'è El Niño. Il SOI misura la pressione dell'aria."},
+ es:'Estos números miden el fenómeno. Niño 3.4 e ICEN son la temperatura del mar respecto a lo normal; además ves la temperatura y lluvia de cada departamento. SOI mide la presión del aire.',
+ en:'These numbers measure the phenomenon. Niño 3.4 and ICEN are sea temperature anomalies; you also see each department’s temperature and rainfall. SOI measures air pressure.',
+ de:'Diese Zahlen messen das Phänomen. Niño 3.4 und ICEN sind Meerestemperatur-Anomalien; zudem siehst du Temperatur und Regen jedes Departements. SOI misst den Luftdruck.',
+ fr:"Ces chiffres mesurent le phénomène. Niño 3.4 et ICEN sont les anomalies de la mer ; tu vois aussi la température et la pluie de chaque département. Le SOI mesure la pression de l'air.",
+ pt:'Esses números medem o fenômeno. Niño 3.4 e ICEN são anomalias da temperatura do mar; você também vê a temperatura e a chuva de cada departamento. O SOI mede a pressão do ar.',
+ it:"Questi numeri misurano il fenomeno. Niño 3.4 e ICEN sono anomalie del mare; vedi anche temperatura e pioggia di ogni dipartimento. Il SOI misura la pressione dell'aria."},
 {id:'lluvia',sel:'.legend',
  es:'Cada departamento del Perú se pinta según la lluvia: azul oscuro es poca y morado es muchísima. En el mes actual la escala es día por día.',
  en:'Each department of Peru is colored by rainfall: dark blue is little, purple is a lot. In the current month the scale is day by day.',
@@ -1272,13 +1340,6 @@ const TEMAS=[
  it:'Con questa barra viaggi nei mesi passati, avanzi giorno per giorno nel mese attuale fino a oggi, oppure passi a Previsione.'}
 ];
 
-const DEP_TEMP = {
-  TUMBES:27, PIURA:26, LAMBAYEQUE:24, 'LA LIBERTAD':22, ANCASH:19, LIMA:20, CALLAO:20, ICA:22,
-  AREQUIPA:18, MOQUEGUA:19, TACNA:19, CAJAMARCA:17, AMAZONAS:22, 'SAN MARTIN':27, LORETO:28,
-  UCAYALI:28, HUANUCO:21, PASCO:13, JUNIN:15, HUANCAVELICA:13, AYACUCHO:17, APURIMAC:16,
-  CUSCO:14, PUNO:11
-};
-
 const TXT_SIMPLE = {
   es: {
     rain: [
@@ -1292,7 +1353,7 @@ const TXT_SIMPLE = {
       'Hay El Niño débil: el mar está algo tibio, pero sin cambios extremos.',
       'Hay El Niño moderado: sube el calor en la costa y el oleaje.',
       'Hay El Niño muy fuerte: el mar está muy caliente y la marea está alta en la costa.',
-      'Hay El Niño Costero: el mar frente a Perú está muy caliente y provoca lluvias en la norte.',
+      'Hay El Niño Costero: el mar frente a Perú está muy caliente y provoca lluvias en el norte.',
       'Hay La Niña: el mar está más frío de lo normal y hace más fresco en la costa.'
     ],
     tpl: (fecha, dep, temp, lluviaTxt, marTxt) =>
@@ -1426,10 +1487,8 @@ function topic(i){
   const rainEq = slot.isDaily ? rain * 22 : rain;
   const depName=depKey.toLowerCase().replace(/\b\w/g,l=>l.toUpperCase());
 
-  const baseT = DEP_TEMP[depKey] || 21;
-  const estacional = 2.0 * Math.cos(2 * Math.PI * (slot.month - 1) / 12);
-  const efectoNino = Math.max(-1.5, Math.min(3.2, b * 0.9));
-  const tempEst = Math.round(baseT + estacional + efectoNino);
+  const tempVal = (DATOS.temp_peru && DATOS.temp_peru[depKey]) ? DATOS.temp_peru[depKey][m] : calcClimTemp(depKey, slot.month, b);
+  const tempEst = tempVal.toFixed(1);
 
   const rIdx = rainEq < 25 ? 0 : rainEq < 90 ? 1 : rainEq < 200 ? 2 : 3;
   const k = (b>=1.5&&a<.5)?4:dom>=1.5?3:dom>=1?2:dom>=.5?1:a<=-.5?5:0;
@@ -1448,7 +1507,7 @@ function getStepVarSignature(idx){
     return `ahora|${dep}|${S.m}|${ox('status')?.textContent||''}`;
   }
   if(id === 'indicadores'){
-    return `ind|${dep}|${S.m}|${ox('s34')?.textContent||''}|${ox('s12')?.textContent||''}|${ox('srain')?.textContent||''}|${ox('smarea')?.textContent||''}`;
+    return `ind|${dep}|${S.m}|${ox('s34')?.textContent||''}|${ox('s12')?.textContent||''}|${ox('stemp')?.textContent||''}|${ox('srain')?.textContent||''}|${ox('smarea')?.textContent||''}`;
   }
   if(id === 'lluvia'){
     return `lluvia|${dep}|${S.m}`;
@@ -1686,7 +1745,7 @@ function onDashboardStateChanged(){
   }
 }
 
-const obsTargets = ['lblDepRain','srain','s34','s12','ssoi','smarea','soleaje','status','date','liveText'];
+const obsTargets = ['lblDepTemp','stemp','lblDepRain','srain','s34','s12','ssoi','smarea','soleaje','status','date','liveText'];
 const domObserver = new MutationObserver(() => onDashboardStateChanged());
 obsTargets.forEach(id => {
   const el = ox(id);
