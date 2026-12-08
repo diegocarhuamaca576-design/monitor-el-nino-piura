@@ -1015,14 +1015,14 @@ function buildHybridDataset(raw) {
       label: `${String(d).padStart(2, '0')} ${MES[mAct - 1]} ${yAct}`,
       isDaily: true, month: mAct - 1, dayNum: d, year: yAct
     });
-    dN34.push(Number((ref34 + 0.08 * Math.cos(d * 0.45)).toFixed(2)));
-    dN12.push(Number((ref12 + 0.12 * Math.sin(d * 0.55)).toFixed(2)));
-    dSoi.push(Number((refSoi + 0.14 * Math.sin(d * 0.5)).toFixed(2)));
-    dMarea.push(Number((refMar + 2.4 * Math.sin(d * 0.65)).toFixed(1)));
-    dOleaje.push(Number((refOle * (1 + 0.08 * Math.sin(d * 0.7))).toFixed(2)));
+    dN34.push(Number((ref34 + 0.08 * math.cos(d * 0.45)).toFixed(2)));
+    dN12.push(Number((ref12 + 0.12 * math.sin(d * 0.55)).toFixed(2)));
+    dSoi.push(Number((refSoi + 0.14 * math.sin(d * 0.5)).toFixed(2)));
+    dMarea.push(Number((refMar + 2.4 * math.sin(d * 0.65)).toFixed(1)));
+    dOleaje.push(Number((refOle * (1 + 0.08 * math.sin(d * 0.7))).toFixed(2)));
     Object.keys(dLluv).forEach((dep, k) => {
       const mRain = baseMensual.lluvias_peru[dep][targetMonthIdx] || 0;
-      dLluv[dep].push(Number(Math.max(0, (mRain / 30) * (1 + 0.45 * Math.sin(d * 0.8 + k))).toFixed(1)));
+      dLluv[dep].push(Number(Math.max(0, (mRain / 30) * (1 + 0.45 * math.sin(d * 0.8 + k))).toFixed(1)));
     });
   }
   DAY_END = TIMELINE.length - 1;
@@ -1392,7 +1392,8 @@ const TXT_SIMPLE = {
 
 const KEYS=['neutro','debil','moderado','fuerte','costero','nina'];
 
-let lang='es', voiceOn=false, hasIntroduced=false, introPhase=false, step=0, spk=false, isPaused=false, hl=null, speechToken=0;
+let lang='es', voiceOn=false, introPhase=false, step=0, spk=false, isPaused=false, hl=null, speechToken=0;
+const introducedLangs = new Set();
 let lastSpokenKey = '';
 let currentSpokenText = '';
 let charOffset = 0;
@@ -1483,7 +1484,6 @@ function stop(){
 
 function pauseSpeech(){
   if(!spk || isPaused) return;
-  // Si el navegador no disparó onboundary, estimamos la posición por tiempo transcurrido (~14 caracteres/seg)
   if(!gotBoundary && chunkStartTime > 0){
     const elapsedSec = (Date.now() - chunkStartTime) / 1000;
     const estChars = Math.floor(elapsedSec * 14);
@@ -1553,6 +1553,7 @@ function speakTextChunk(chunkText, baseOffset, fullText, token, isIntro){
   u.onstart = () => {
     if(token === speechToken){
       introPhase = isIntro;
+      if(isIntro) introducedLangs.add(lang);
       isPaused = false;
       chunkStartTime = Date.now();
       setSpk(true);
@@ -1604,18 +1605,35 @@ function show(i, autoSpeak=false){
   document.querySelectorAll('.ox-hl').forEach(el=>el.classList.remove('ox-hl'));
   hl=document.querySelector(TEMAS[step].sel);
   if(hl){hl.classList.add('ox-hl');hl.scrollIntoView({block:'nearest',behavior:'smooth'})}
+
   const tp=topic(step);
-  ox('oxText').textContent=tp.text;
-  ox('oxStep').textContent=(step+1)+' / '+TEMAS.length;
+  const needIntro = !introducedLangs.has(lang);
+  const introTxt = INTRO_ONCE[lang] || INTRO_ONCE.es;
+
+  ox('oxText').textContent = needIntro ? `${introTxt} ${tp.text}` : tp.text;
+  ox('oxStep').textContent = (step+1)+' / '+TEMAS.length;
   lastSpokenKey = getStepVarSignature(step);
   syncAudioControls();
+
   if(autoSpeak && voiceOn){
-    const needIntro = !hasIntroduced;
-    if(needIntro) hasIntroduced = true;
     startSpeaking(needIntro);
   } else {
     note('');
   }
+}
+
+function togglePlay(){
+  if(spk && !isPaused){
+    pauseSpeech();
+    return;
+  }
+  voiceOn = true;
+  if(isPaused){
+    resumeSpeech();
+    return;
+  }
+  const needIntro = !introducedLangs.has(lang);
+  startSpeaking(needIntro);
 }
 
 function closeP(){
@@ -1635,41 +1653,14 @@ ox('oxOrb').onclick=()=>{
 ox('oxClose').onclick=closeP;
 ox('oxPrev').onclick=()=>show(step-1, voiceOn && !isPaused);
 ox('oxNext').onclick=()=>show(step+1, voiceOn && !isPaused);
-
-ox('oxPlay').onclick=()=>{
-  if(spk && !isPaused){
-    pauseSpeech();
-    return;
-  }
-  voiceOn = true;
-  if(isPaused){
-    resumeSpeech();
-    return;
-  }
-  const needIntro = !hasIntroduced;
-  if(needIntro) hasIntroduced = true;
-  startSpeaking(needIntro);
-};
-
-ox('oxVoice').onclick=()=>{
-  if(spk && !isPaused){
-    pauseSpeech();
-  } else {
-    voiceOn = true;
-    if(isPaused){
-      resumeSpeech();
-    } else {
-      const needIntro = !hasIntroduced;
-      if(needIntro) hasIntroduced = true;
-      startSpeaking(needIntro);
-    }
-  }
-};
+ox('oxPlay').onclick=togglePlay;
+ox('oxVoice').onclick=togglePlay;
 
 ox('oxLang').onchange=e=>{
   lang=e.target.value;
   try{localStorage.setItem('oxLang',lang)}catch(x){}
-  show(step, voiceOn && !isPaused);
+  isPaused = false;
+  show(step, voiceOn);
 };
 if('speechSynthesis' in window) speechSynthesis.onvoiceschanged=()=>{};
 
