@@ -114,12 +114,22 @@ canvas#chart{width:100%;height:84px;display:block;cursor:pointer;border-radius:6
 .legend .lbl{display:flex;justify-content:space-between;font-size:9.5px;color:var(--mut);margin-top:3px}
 .legend .t{font-size:10px;font-weight:600;margin-bottom:3px}
 
+/* Contenedor de ventanitas flotantes arriba a la derecha */
+.hud-top-right{
+  position:absolute;top:12px;right:12px;z-index:12;
+  display:flex;flex-direction:column;gap:8px;align-items:flex-end;
+  pointer-events:none;
+}
 .live-box{
-  position:absolute;top:12px;right:12px;background:rgba(15,23,38,.92);
+  pointer-events:auto;
+  background:rgba(15,23,38,.92);
   backdrop-filter:blur(6px);border:1px solid var(--line);border-radius:9px;
-  padding:8px 11px;z-index:12;font-size:11px;max-width:255px;line-height:1.4;
+  padding:8px 11px;font-size:11px;width:245px;line-height:1.4;
 }
 .live-box b{color:var(--teal);display:block;margin-bottom:2px}
+.city-box b{color:#fbbf24;display:block;margin-bottom:2px}
+.city-box .temp-val{color:#fbbf24;font-weight:700;font-size:12.5px}
+.city-box .sub-meta{color:var(--mut);font-size:10px;display:block;margin-top:2px}
 
 footer{
   border-top:1px solid var(--line);background:var(--panel);
@@ -143,7 +153,7 @@ button.main{background:var(--acc);color:#fff;border-color:var(--acc);min-width:4
   aside > h2, aside > .zoom-row, aside > .dep-select{grid-column:span 2}
   .stats{grid-column:span 2;grid-template-columns:repeat(3, 1fr)}
   .card.wide{grid-column:span 3}
-  .live-box{max-width:220px;font-size:10.5px}
+  .live-box{width:220px;font-size:10.5px}
 }
 
 @media(max-width:640px){
@@ -158,8 +168,10 @@ button.main{background:var(--acc);color:#fff;border-color:var(--acc);min-width:4
   .card b{font-size:13.5px}
   .card.wide{grid-column:span 3}
   canvas#chart{height:68px}
-  .live-box{top:8px;right:8px;left:12px;max-width:none;padding:5px 8px;font-size:10px;line-height:1.3}
+  .hud-top-right{top:8px;right:8px;left:12px;align-items:stretch;gap:5px}
+  .live-box{width:auto;max-width:none;padding:5px 8px;font-size:10px;line-height:1.3}
   .live-box b{display:inline;margin-right:4px}
+  .city-box .sub-meta{display:inline;margin-left:5px}
   .legend{left:8px;bottom:8px;width:185px;padding:6px 8px}
   .legend .t{font-size:9px}
   .legend .lbl{font-size:8.5px}
@@ -194,10 +206,9 @@ button.main{background:var(--acc);color:#fff;border-color:var(--acc);min-width:4
       <div class="card"><small>ONI Niño 3.4</small><b id="s34">–</b></div>
       <div class="card"><small>ICEN Perú</small><b id="s12">–</b></div>
       <div class="card"><small>Índice SOI</small><b id="ssoi">–</b></div>
-      <div class="card"><small id="lblDepTemp">Temp. PIURA</small><b id="stemp" style="color:#fbbf24">–</b></div>
       <div class="card"><small id="lblDepRain">Lluvia PIURA</small><b id="srain" style="color:#38bdf8">–</b></div>
       <div class="card"><small>Marea Anómala</small><b id="smarea" style="color:#34d399">–</b></div>
-      <div class="card wide"><small>Oleaje Litoral</small><b id="soleaje">–</b></div>
+      <div class="card"><small>Oleaje Litoral</small><b id="soleaje">–</b></div>
       <div class="card wide"><small>Diagnóstico ENFEN / NOAA</small><span id="status">–</span></div>
     </div>
 
@@ -225,10 +236,18 @@ button.main{background:var(--acc);color:#fff;border-color:var(--acc);min-width:4
 
   <div class="mapwrap" id="wrap">
     <div id="globeViz"></div>
-    <div class="live-box">
-      <b>En vivo · Litoral:</b>
-      <span id="liveText">Consultando Paita, Callao e Ilo...</span>
+
+    <div class="hud-top-right">
+      <div class="live-box">
+        <b>En vivo · Litoral:</b>
+        <span id="liveText">Consultando Paita, Callao e Ilo...</span>
+      </div>
+      <div class="live-box city-box" id="cityTempBox">
+        <b id="cityBoxTitle">🌡️ Clima · PIURA:</b>
+        <span id="cityBoxText">Calculando temperatura...</span>
+      </div>
     </div>
+
     <div class="legend">
       <div class="t" id="legT"></div>
       <div class="bar" id="legBar"></div>
@@ -846,12 +865,17 @@ function updateUI() {
   $('s34').textContent = (n34 >= 0 ? '+' : '') + n34.toFixed(2) + ' °C';
   $('s12').textContent = (n12 >= 0 ? '+' : '') + n12.toFixed(2) + ' °C';
   $('ssoi').textContent = (soi >= 0 ? '+' : '') + soi.toFixed(2);
-  $('lblDepTemp').textContent = `Temp. ${S.dep} (${isDaily ? 'día' : 'mes'})`;
-  $('stemp').textContent = tempDep.toFixed(1) + ' °C';
   $('lblDepRain').textContent = `Lluvia ${S.dep} (${isDaily ? 'día' : 'mes'})`;
   $('srain').textContent = rainDep.toFixed(1) + ' mm';
   $('smarea').textContent = (marea >= 0 ? '+' : '') + marea.toFixed(1) + ' cm';
   $('soleaje').textContent = oleaje.toFixed(2) + ' m';
+
+  // Actualizar segunda ventanita flotante (Temperatura del departamento seleccionado)
+  const modoLabel = fc ? 'Pronóstico mensual' : (isDaily ? 'Registro diario' : 'Promedio mensual');
+  $('cityBoxTitle').textContent = `🌡️ Clima · ${S.dep}:`;
+  $('cityBoxText').innerHTML =
+    `<span class="temp-val">${tempDep.toFixed(1)}°C</span> · Lluvia: <b>${rainDep.toFixed(1)} mm</b>` +
+    `<span class="sub-meta">${modoLabel} (${labelOf(m)})</span>`;
 
   const dom = Math.max(n34, n12);
   let st, col;
@@ -1311,12 +1335,12 @@ const TEMAS=[
  pt:'Você pode girar e aproximar o planeta livremente. Cores quentes indicam água mais quente que o normal e os arcos mostram ventos, correntes e a onda Kelvin.',
  it:'Puoi ruotare e ingrandire il pianeta liberamente. I colori caldi indicano acqua più calda del normale e gli archi mostrano venti, correnti e onda di Kelvin.'},
 {id:'indicadores',sel:'.stats',
- es:'Estos números miden el fenómeno. Niño 3.4 e ICEN son la temperatura del mar respecto a lo normal; además ves la temperatura y lluvia de cada departamento. SOI mide la presión del aire.',
- en:'These numbers measure the phenomenon. Niño 3.4 and ICEN are sea temperature anomalies; you also see each department’s temperature and rainfall. SOI measures air pressure.',
- de:'Diese Zahlen messen das Phänomen. Niño 3.4 und ICEN sind Meerestemperatur-Anomalien; zudem siehst du Temperatur und Regen jedes Departements. SOI misst den Luftdruck.',
- fr:"Ces chiffres mesurent le phénomène. Niño 3.4 et ICEN sont les anomalies de la mer ; tu vois aussi la température et la pluie de chaque département. Le SOI mesure la pression de l'air.",
- pt:'Esses números medem o fenômeno. Niño 3.4 e ICEN são anomalias da temperatura do mar; você também vê a temperatura e a chuva de cada departamento. O SOI mede a pressão do ar.',
- it:"Questi numeri misurano il fenomeno. Niño 3.4 e ICEN sono anomalie del mare; vedi anche temperatura e pioggia di ogni dipartimento. Il SOI misura la pressione dell'aria."},
+ es:'Estos números miden el fenómeno. Niño 3.4 e ICEN son la temperatura del mar respecto a lo normal; si pasan de +0,5 °C, hay un episodio El Niño. SOI mide la presión del aire.',
+ en:'These numbers measure the phenomenon. Niño 3.4 and ICEN are sea temperature compared to normal; above +0.5 °C means an El Niño event. SOI measures air pressure.',
+ de:'Diese Zahlen messen das Phänomen. Niño 3.4 und ICEN zeigen die Meerestemperatur im Vergleich zum Normalwert; über +0,5 °C herrscht El Niño. SOI misst den Luftdruck.',
+ fr:"Ces chiffres mesurent le phénomène. Niño 3.4 et ICEN indiquent la température de la mer par rapport à la normale ; au-dessus de +0,5 °C, c'est El Niño. Le SOI mesure la pression de l'air.",
+ pt:'Esses números medem o fenômeno. Niño 3.4 e ICEN indicam a temperatura do mar em relação ao normal; acima +0,5 °C há El Niño. O SOI mede a pressão do ar.',
+ it:"Questi numeri misurano il fenomeno. Niño 3.4 e ICEN sono la temperatura del mare rispetto al normale; oltre +0,5 °C c'è El Niño. Il SOI misura la pressione dell'aria."},
 {id:'lluvia',sel:'.legend',
  es:'Cada departamento del Perú se pinta según la lluvia: azul oscuro es poca y morado es muchísima. En el mes actual la escala es día por día.',
  en:'Each department of Peru is colored by rainfall: dark blue is little, purple is a lot. In the current month the scale is day by day.',
@@ -1324,13 +1348,13 @@ const TEMAS=[
  fr:'Chaque département du Pérou est coloré selon la pluie : bleu foncé, peu ; violet, énormément. Pour le mois en cours, l’échelle est jour par jour.',
  pt:'Cada departamento do Peru é colorido pela chuva: azul-escuro é pouca e roxo é muitíssima. No mês atual a escala é dia por día.',
  it:'Ogni dipartimento del Perù è colorato in base alla pioggia: blu scuro è poca, viola moltissima. Nel mese corrente la scala è giorno per giorno.'},
-{id:'mareas',sel:'.live-box',
- es:'Aquí ves en vivo la temperatura del mar y el oleaje en Paita, Callao e Ilo. Con El Niño el nivel del mar sube y las olas crecen en la costa.',
- en:'Here you see live sea temperature and waves at Paita, Callao and Ilo. During El Niño the sea level rises and waves grow along the coast.',
- de:'Hier siehst du live Meerestemperatur und Wellen in Paita, Callao und Ilo. Bei El Niño steigt der Meeresspiegel und die Wellen werden höher.',
- fr:'Ici, tu vois en direct la température de la mer et les vagues à Paita, Callao e Ilo. Avec El Niño, le niveau de la mer monte et les vagues grossissent.',
- pt:'Aqui você vê ao vivo a temperatura do mar e as ondas em Paita, Callao e Ilo. Com o El Niño, o nível do mar sobe e as ondas crescem na costa.',
- it:'Qui vedi in diretta temperatura del mare e onde a Paita, Callao e Ilo. Con El Niño il livello del mare sale e le onde crescono lungo la costa.'},
+{id:'mareas',sel:'.hud-top-right',
+ es:'Aquí ves en vivo la temperatura del mar y el oleaje en Paita, Callao e Ilo, junto con la temperatura ambiental y lluvia del departamento seleccionado.',
+ en:'Here you see live sea temperature and waves at Paita, Callao and Ilo, along with the selected department’s air temperature and rainfall.',
+ de:'Hier siehst du live Meerestemperatur und Wellen in Paita, Callao und Ilo sowie Lufttemperatur und Regen des gewählten Departements.',
+ fr:'Ici, tu vois en direct la température de la mer et les vagues à Paita, Callao e Ilo, ainsi que la température et la pluie du département sélectionné.',
+ pt:'Aqui você vê ao vivo a temperatura do mar e as ondas em Paita, Callao e Ilo, junto com a temperatura e chuva do departamento selecionado.',
+ it:'Qui vedi in diretta temperatura del mare e onde a Paita, Callao e Ilo, insieme alla temperatura e pioggia del dipartimento selezionato.'},
 {id:'tiempo',sel:'footer',
  es:'Con esta barra viajas por todos los meses pasados, luego avanzas día por día en el mes actual hasta hoy, o cambias a Pronóstico para ver los próximos meses.',
  en:'Use this bar to travel through past months, then step day by day through the current month up to today, or switch to Forecast for upcoming months.',
@@ -1507,13 +1531,13 @@ function getStepVarSignature(idx){
     return `ahora|${dep}|${S.m}|${ox('status')?.textContent||''}`;
   }
   if(id === 'indicadores'){
-    return `ind|${dep}|${S.m}|${ox('s34')?.textContent||''}|${ox('s12')?.textContent||''}|${ox('stemp')?.textContent||''}|${ox('srain')?.textContent||''}|${ox('smarea')?.textContent||''}`;
+    return `ind|${dep}|${S.m}|${ox('s34')?.textContent||''}|${ox('s12')?.textContent||''}|${ox('srain')?.textContent||''}|${ox('smarea')?.textContent||''}`;
   }
   if(id === 'lluvia'){
     return `lluvia|${dep}|${S.m}`;
   }
   if(id === 'mareas'){
-    return `mareas|${ox('liveText')?.textContent||''}`;
+    return `mareas|${ox('liveText')?.textContent||''}|${ox('cityBoxText')?.textContent||''}`;
   }
   return `static|${id}`;
 }
@@ -1745,7 +1769,7 @@ function onDashboardStateChanged(){
   }
 }
 
-const obsTargets = ['lblDepTemp','stemp','lblDepRain','srain','s34','s12','ssoi','smarea','soleaje','status','date','liveText'];
+const obsTargets = ['cityBoxText','lblDepRain','srain','s34','s12','ssoi','smarea','soleaje','status','date','liveText'];
 const domObserver = new MutationObserver(() => onDashboardStateChanged());
 obsTargets.forEach(id => {
   const el = ox(id);
