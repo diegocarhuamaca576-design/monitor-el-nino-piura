@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
-<title>Monitor Nacional El Niño · Perú, Lluvias & Mareas (2000–2030+)</title>
+<title>Monitor El Niño · Perú & EE. UU. (Datos Reales NOAA / ERA5)</title>
 <script src="https://unpkg.com/three@0.160.0/build/three.min.js"></script>
 <script src="https://unpkg.com/globe.gl@2.32.1/dist/globe.gl.min.js"></script>
 <script src="https://unpkg.com/topojson-client@3.1.0/dist/topojson-client.min.js"></script>
@@ -49,10 +49,19 @@ aside h2:first-child{margin-top:0}
 .opt:has(input:checked){border-color:var(--acc);background:#fb923c18}
 .opt input{accent-color:var(--acc)}
 
-.zoom-row{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:6px}
+.country-switch{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:6px}
+.c-btn{
+  background:#0b1220;border:1px solid var(--line);color:var(--mut);
+  padding:7px 8px;border-radius:8px;font-size:12px;font-weight:700;cursor:pointer;text-align:center;
+  transition:.15s;
+}
+.c-btn:hover{border-color:#475569;color:#fff}
+.c-btn.active{border-color:var(--teal);background:#10b98122;color:#34d399}
+
+.zoom-row{display:grid;grid-template-columns:1fr 1fr 1fr;gap:5px;margin-bottom:6px}
 .zoom-btn{
   background:#162238;border:1px solid #2b3f63;color:#e2e8f0;
-  padding:7px 8px;border-radius:7px;font-size:11px;font-weight:600;cursor:pointer;text-align:center;
+  padding:6px 6px;border-radius:7px;font-size:10.5px;font-weight:600;cursor:pointer;text-align:center;
 }
 .zoom-btn:hover{border-color:var(--teal);color:#fff}
 
@@ -93,17 +102,8 @@ canvas#chart{width:100%;height:84px;display:block;cursor:pointer;border-radius:6
   text-shadow:0 1px 3px rgba(0,0,0,.95), 0 0 6px rgba(0,0,0,.85);
   font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
 }
-.g-lbl.country{
-  color:#f8fafc;
-  font-weight:700;
-  font-size:10.5px;
-  letter-spacing:.06em;
-}
-.g-lbl.capital{
-  color:#fbbf24;
-  font-weight:600;
-  font-size:9.5px;
-}
+.g-lbl.country{color:#f8fafc;font-weight:700;font-size:10.5px;letter-spacing:.06em}
+.g-lbl.capital{color:#fbbf24;font-weight:600;font-size:9.5px}
 
 .legend{
   position:absolute;left:12px;bottom:12px;background:rgba(15,23,38,.92);
@@ -114,7 +114,6 @@ canvas#chart{width:100%;height:84px;display:block;cursor:pointer;border-radius:6
 .legend .lbl{display:flex;justify-content:space-between;font-size:9.5px;color:var(--mut);margin-top:3px}
 .legend .t{font-size:10px;font-weight:600;margin-bottom:3px}
 
-/* Contenedor de ventanitas flotantes arriba a la derecha */
 .hud-top-right{
   position:absolute;top:12px;right:12px;z-index:12;
   display:flex;flex-direction:column;gap:8px;align-items:flex-end;
@@ -124,7 +123,7 @@ canvas#chart{width:100%;height:84px;display:block;cursor:pointer;border-radius:6
   pointer-events:auto;
   background:rgba(15,23,38,.92);
   backdrop-filter:blur(6px);border:1px solid var(--line);border-radius:9px;
-  padding:8px 11px;font-size:11px;width:245px;line-height:1.4;
+  padding:8px 11px;font-size:11px;width:255px;line-height:1.4;
 }
 .live-box b{color:var(--teal);display:block;margin-bottom:2px}
 .city-box b{color:#fbbf24;display:block;margin-bottom:2px}
@@ -150,10 +149,10 @@ button.main{background:var(--acc);color:#fff;border-color:var(--acc);min-width:4
     display:grid;grid-template-columns:1fr 1fr;gap:0 14px;align-content:start;
     padding:10px 14px;
   }
-  aside > h2, aside > .zoom-row, aside > .dep-select{grid-column:span 2}
+  aside > h2, aside > .country-switch, aside > .zoom-row, aside > .dep-select{grid-column:span 2}
   .stats{grid-column:span 2;grid-template-columns:repeat(3, 1fr)}
   .card.wide{grid-column:span 3}
-  .live-box{width:220px;font-size:10.5px}
+  .live-box{width:230px;font-size:10.5px}
 }
 
 @media(max-width:640px){
@@ -186,51 +185,56 @@ button.main{background:var(--acc);color:#fff;border-color:var(--acc);min-width:4
 <body>
 
 <header>
-  <h1>🇵🇪 Monitor Nacional El Niño · Perú, Lluvias & Mareas</h1>
-  <span class="tag ods">ODS 11 & 13 · Gestión de Riesgos</span>
+  <h1>🌎 Monitor El Niño · Perú & EE. UU. (Fuentes Reales)</h1>
+  <span class="tag ods" id="sourceTag">NOAA PSL + ERA5 Reanalysis</span>
   <span class="tag" id="metaTag">Cargando red global...</span>
   <span class="tag live" id="liveTag">● Conectando boyas...</span>
 </header>
 
 <main>
   <aside>
-    <h2>Navegación & Departamento Activo</h2>
-    <div class="zoom-row">
-      <button class="zoom-btn" id="btnZoomPeru">🇵🇪 Todo el Perú</button>
-      <button class="zoom-btn" id="btnZoomPac">🌊 Pacífico & Ondas Kelvin</button>
+    <h2>País & Región Activa</h2>
+    <div class="country-switch">
+      <button class="c-btn active" id="btnCountryPE">🇵🇪 Perú (25 Dep.)</button>
+      <button class="c-btn" id="btnCountryUS">🇺🇸 EE. UU. (50 Est.)</button>
     </div>
-    <select id="selDep" class="dep-select" title="Selecciona o haz clic en un departamento en el globo"></select>
+    <div class="zoom-row">
+      <button class="zoom-btn" id="btnZoomPeru">🇵🇪 Perú</button>
+      <button class="zoom-btn" id="btnZoomUS">🇺🇸 EE. UU.</button>
+      <button class="zoom-btn" id="btnZoomPac">🌊 Pacífico</button>
+    </div>
+    <select id="selDep" class="dep-select" title="Selecciona o haz clic en una región en el globo"></select>
 
     <h2>Indicadores Teleconexión & Litoral</h2>
     <div class="stats">
-      <div class="card"><small>ONI Niño 3.4</small><b id="s34">–</b></div>
-      <div class="card"><small>ICEN Perú</small><b id="s12">–</b></div>
-      <div class="card"><small>Índice SOI</small><b id="ssoi">–</b></div>
+      <div class="card"><small>ONI Niño 3.4 (NOAA)</small><b id="s34">–</b></div>
+      <div class="card"><small>Niño 1+2 / ICEN</small><b id="s12">–</b></div>
+      <div class="card"><small>Índice SOI (NOAA)</small><b id="ssoi">–</b></div>
       <div class="card"><small id="lblDepRain">Lluvia PIURA</small><b id="srain" style="color:#38bdf8">–</b></div>
       <div class="card"><small>Marea Anómala</small><b id="smarea" style="color:#34d399">–</b></div>
       <div class="card"><small>Oleaje Litoral</small><b id="soleaje">–</b></div>
       <div class="card wide"><small>Diagnóstico ENFEN / NOAA</small><span id="status">–</span></div>
     </div>
 
-    <h2>Serie Histórica (Mensual + Mes Actual Diario)</h2>
+    <h2>Serie Real (2000–Presente + Pronóstico)</h2>
     <canvas id="chart"></canvas>
-    <p class="note">Meses anteriores en escala mensual; franja verde: mes actual día por día; naranja: pronóstico.</p>
+    <p class="note" id="noteSource">Fuentes: NOAA PSL (ONI/SOI), ERA5 Reanalysis (2000–mes pasado), ECMWF/GFS/HRRR diario y SEAS5/CFSv2.</p>
 
     <div>
       <h2>Variable Oceánica</h2>
       <label class="opt"><input type="radio" name="v" value="anom" checked> Anomalía TSM Pacífico (°C)</label>
       <label class="opt"><input type="radio" name="v" value="sst"> Temperatura Superficial (TSM)</label>
-      <label class="opt"><input type="radio" name="v" value="fc"> Pronóstico Global/Perú (3m)</label>
+      <label class="opt"><input type="radio" name="v" value="fc"> Pronóstico Estacional (3m)</label>
     </div>
 
     <div>
       <h2>Capas Dinámicas</h2>
-      <label class="opt"><input type="checkbox" id="chkPeru" checked> Lluvias por Departamento (24)</label>
+      <label class="opt"><input type="checkbox" id="chkPeru" checked> <span id="lblLayerReg">Lluvias por Departamento (Perú)</span></label>
       <label class="opt"><input type="checkbox" id="chkWorld" checked> Países, fronteras y capitales</label>
-      <label class="opt"><input type="checkbox" id="chkTide" checked> Boyas Marea y Oleaje (5 Puertos)</label>
+      <label class="opt"><input type="checkbox" id="chkTide" checked> Boyas Marea y Oleaje (Litoral)</label>
       <label class="opt"><input type="checkbox" id="chkHeat" checked> Campo térmico satelital (UHD)</label>
       <label class="opt"><input type="checkbox" id="chkWind" checked> Flujo de vientos y corrientes</label>
-      <label class="opt"><input type="checkbox" id="chkVec" checked> Vector Onda Kelvin → Perú</label>
+      <label class="opt"><input type="checkbox" id="chkVec" checked> Vector Onda Kelvin → Pacífico Este</label>
     </div>
   </aside>
 
@@ -239,12 +243,12 @@ button.main{background:var(--acc);color:#fff;border-color:var(--acc);min-width:4
 
     <div class="hud-top-right">
       <div class="live-box">
-        <b>En vivo · Litoral:</b>
-        <span id="liveText">Consultando Paita, Callao e Ilo...</span>
+        <b id="liveMarineTitle">En vivo · Boyas Litoral:</b>
+        <span id="liveText">Consultando boyas marinas...</span>
       </div>
       <div class="live-box city-box" id="cityTempBox">
         <b id="cityBoxTitle">🌡️ Clima · PIURA:</b>
-        <span id="cityBoxText">Calculando temperatura...</span>
+        <span id="cityBoxText">Cargando datos reales...</span>
       </div>
     </div>
 
@@ -252,7 +256,7 @@ button.main{background:var(--acc);color:#fff;border-color:var(--acc);min-width:4
       <div class="t" id="legT"></div>
       <div class="bar" id="legBar"></div>
       <div class="lbl" id="legL"></div>
-      <div class="t" id="legRainTitle" style="margin-top:5px;border-top:1px solid var(--line);padding-top:4px">Lluvia Departamental (mm/mes)</div>
+      <div class="t" id="legRainTitle" style="margin-top:5px;border-top:1px solid var(--line);padding-top:4px">Lluvia Regional (mm/mes)</div>
       <div class="bar" style="background:linear-gradient(90deg,#1e293b 0%,#0284c7 35%,#38bdf8 65%,#a855f7 100%)"></div>
       <div class="lbl" id="legRainLbl"><span>0 mm</span><span>150 mm</span><span>350+ mm</span></div>
     </div>
@@ -277,23 +281,89 @@ button.main{background:var(--acc);color:#fff;border-color:var(--acc);min-width:4
 const MES = ['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'];
 const $ = id => document.getElementById(id);
 
-let DATOS = null, N = 0, FC0 = 0, MAX_HIST = 0, DAY_START = 0, DAY_END = 0, START_YEAR = 2000;
+let CORE = null, COUNTRY_DATA = { PE: null, US: null };
+let N = 0, MAX_HIST = 0, DAY_START = 0, DAY_END = 0, START_YEAR = 2000;
 let TIMELINE = [];
-const S = { m: 0, v: 'anom', dep: 'PIURA', playing: false, timer: null };
+const S = { m: 0, v: 'anom', country: 'PE', depPE: 'PIURA', depUS: 'NEW MEXICO', playing: false, timer: null };
 
-const DEP_TEMP = {
-  TUMBES:26.5, PIURA:25.5, LAMBAYEQUE:23.5, 'LA LIBERTAD':21.5, ANCASH:18.5, LIMA:19.8, CALLAO:19.8, ICA:21.5,
-  AREQUIPA:17.5, MOQUEGUA:18.8, TACNA:18.5, CAJAMARCA:16.5, AMAZONAS:21.5, 'SAN MARTIN':26.5, LORETO:27.5,
-  UCAYALI:27.5, 'MADRE DE DIOS':26.8, HUANUCO:20.8, PASCO:12.5, JUNIN:14.5, HUANCAVELICA:12.8, AYACUCHO:16.8,
-  APURIMAC:15.8, CUSCO:13.8, PUNO:10.5
+function activeRegion() {
+  return S.country === 'US' ? S.depUS : S.depPE;
+}
+
+const REGION_COORDS = {
+  PE: {
+    AMAZONAS:[-5.77,-77.87], ANCASH:[-9.53,-77.53], APURIMAC:[-13.63,-72.88], AREQUIPA:[-16.41,-71.54],
+    AYACUCHO:[-13.16,-74.22], CAJAMARCA:[-7.16,-78.51], CALLAO:[-12.06,-77.15], CUSCO:[-13.53,-71.97],
+    HUANCAVELICA:[-12.79,-74.97], HUANUCO:[-9.93,-76.24], ICA:[-14.07,-75.73], JUNIN:[-12.07,-75.21],
+    'LA LIBERTAD':[-8.11,-79.03], LAMBAYEQUE:[-6.77,-79.84], LIMA:[-12.05,-77.04], LORETO:[-3.75,-73.25],
+    'MADRE DE DIOS':[-12.59,-69.19], MOQUEGUA:[-17.19,-70.93], PASCO:[-10.68,-76.26], PIURA:[-5.19,-80.63],
+    PUNO:[-15.84,-70.02], 'SAN MARTIN':[-6.48,-76.37], TACNA:[-18.01,-70.25], TUMBES:[-3.57,-80.45],
+    UCAYALI:[-8.38,-74.55]
+  },
+  US: {
+    ALABAMA:[32.38,-86.30], ALASKA:[58.30,-134.42], ARIZONA:[33.45,-112.07], ARKANSAS:[34.75,-92.29],
+    CALIFORNIA:[38.58,-121.49], COLORADO:[39.74,-104.99], CONNECTICUT:[41.76,-72.67], DELAWARE:[39.16,-75.52],
+    FLORIDA:[30.44,-84.28], GEORGIA:[33.75,-84.39], HAWAII:[21.31,-157.86], IDAHO:[43.61,-116.20],
+    ILLINOIS:[39.80,-89.64], INDIANA:[39.77,-86.16], IOWA:[41.59,-93.62], KANSAS:[39.05,-95.69],
+    KENTUCKY:[38.20,-84.87], LOUISIANA:[30.45,-91.19], MAINE:[44.31,-69.78], MARYLAND:[38.98,-76.49],
+    MASSACHUSETTS:[42.36,-71.06], MICHIGAN:[42.73,-84.56], MINNESOTA:[44.95,-93.09], MISSISSIPPI:[32.30,-90.18],
+    MISSOURI:[38.58,-92.17], MONTANA:[46.59,-112.02], NEBRASKA:[40.81,-96.70], NEVADA:[39.16,-119.77],
+    'NEW HAMPSHIRE':[43.21,-71.54], 'NEW JERSEY':[40.22,-74.76], 'NEW MEXICO':[35.69,-105.94], 'NEW YORK':[42.65,-73.76],
+    'NORTH CAROLINA':[35.78,-78.64], 'NORTH DAKOTA':[46.81,-100.78], OHIO:[39.96,-83.00], OKLAHOMA:[35.47,-97.52],
+    OREGON:[44.94,-123.04], PENNSYLVANIA:[40.27,-76.88], 'RHODE ISLAND':[41.82,-71.41], 'SOUTH CAROLINA':[34.00,-81.03],
+    'SOUTH DAKOTA':[44.37,-100.35], TENNESSEE:[36.17,-86.78], TEXAS:[30.27,-97.74], UTAH:[40.76,-111.89],
+    VERMONT:[44.26,-72.58], VIRGINIA:[37.54,-77.43], WASHINGTON:[47.04,-122.90], 'WEST VIRGINIA':[38.35,-81.63],
+    WISCONSIN:[43.07,-89.40], WYOMING:[41.14,-104.82]
+  }
 };
 
-function calcClimTemp(dep, monthIdx, n12Val = 0) {
-  const base = DEP_TEMP[dep] || 20.0;
-  const mo = ((monthIdx % 12) + 12) % 12;
-  const estacional = 2.0 * Math.cos(2 * Math.PI * (mo - 1) / 12);
-  const efectoNino = Math.max(-1.5, Math.min(3.2, (n12Val || 0) * 0.85));
-  return Number((base + estacional + efectoNino).toFixed(1));
+/* Caché en vivo real para el instante actual */
+const liveRegionCache = {};
+async function fetchLiveRegionWeather(country, reg) {
+  const cacheKey = `${country}:${reg}`;
+  if (liveRegionCache[cacheKey]) return;
+  const coords = REGION_COORDS[country]?.[reg];
+  if (!coords) return;
+  try {
+    const url = `https://api.open-meteo.com/v1/forecast?latitude=${coords[0]}&longitude=${coords[1]}&current=temperature_2m,precipitation`;
+    const res = await fetch(url);
+    const data = await res.json();
+    if (data && data.current && typeof data.current.temperature_2m === 'number') {
+      liveRegionCache[cacheKey] = {
+        temp: Number(data.current.temperature_2m.toFixed(1)),
+        precip: Number((data.current.precipitation ?? 0).toFixed(1))
+      };
+      if (S.country === country && activeRegion() === reg && S.m === MAX_HIST) {
+        updateUI();
+      }
+    }
+  } catch (e) {}
+}
+
+/* Carga bajo demanda (Lazy Loading) de data/peru.json y data/usa.json */
+async function ensureCountryLoaded(code) {
+  if (COUNTRY_DATA[code]) return COUNTRY_DATA[code];
+  const file = code === 'US' ? './data/usa.json' : './data/peru.json';
+  const res = await fetch(`${file}?v=${Date.now()}`);
+  const raw = await res.json();
+
+  const keys = Object.keys(REGION_COORDS[code]);
+  const lluvias = {}, temp = {};
+  keys.forEach(k => {
+    lluvias[k] = [
+      ...(raw.historico_mensual.lluvias[k] || []),
+      ...(raw.mes_actual_diario.lluvias[k] || []),
+      ...(raw.pronostico_mensual.lluvias[k] || [])
+    ];
+    temp[k] = [
+      ...(raw.historico_mensual.temp[k] || []),
+      ...(raw.mes_actual_diario.temp[k] || []),
+      ...(raw.pronostico_mensual.temp[k] || [])
+    ];
+  });
+
+  COUNTRY_DATA[code] = { meta: raw.meta, lluvias, temp };
+  return COUNTRY_DATA[code];
 }
 
 const vw = window.innerWidth;
@@ -306,11 +376,13 @@ const SPHERE_SEG_W = isMobile ? 80 : (isTablet ? 96 : 128);
 const SPHERE_SEG_H = isMobile ? 54 : (isTablet ? 64 : 96);
 
 const PUERTOS = [
-  { name: 'Paita / Talara (Norte)', lat: -5.09, lng: -81.15, factor: 1.25 },
-  { name: 'Chimbote / Salaverry', lat: -9.08, lng: -78.62, factor: 1.05 },
-  { name: 'Callao (Centro)', lat: -12.06, lng: -77.18, factor: 0.90 },
-  { name: 'San Juan de Marcona', lat: -15.36, lng: -75.18, factor: 0.75 },
-  { name: 'Ilo (Sur)', lat: -17.64, lng: -71.36, factor: 0.65 }
+  { name: 'Paita / Talara (Perú Norte)', lat: -5.09, lng: -81.15, factor: 1.25 },
+  { name: 'Chimbote / Salaverry (Perú)', lat: -9.08, lng: -78.62, factor: 1.05 },
+  { name: 'Callao (Perú Centro)', lat: -12.06, lng: -77.18, factor: 0.90 },
+  { name: 'Ilo (Perú Sur)', lat: -17.64, lng: -71.36, factor: 0.65 },
+  { name: 'San Diego / Los Ángeles (US Pac)', lat: 33.74, lng: -118.27, factor: 0.85 },
+  { name: 'San Francisco (US Pac Norte)', lat: 37.77, lng: -122.42, factor: 0.70 },
+  { name: 'Galveston / Golfo (US Sur)', lat: 29.30, lng: -94.80, factor: 0.60 }
 ];
 
 const WORLD_PLACES = [
@@ -330,22 +402,12 @@ const WORLD_PLACES = [
   { name: '★ La Paz', lat: -16.50, lng: -68.15, type: 'capital', tier: 2 },
   { name: 'VENEZUELA', lat: 7.0, lng: -66.0, type: 'country', tier: 1 },
   { name: '★ Caracas', lat: 10.48, lng: -66.90, type: 'capital', tier: 2 },
-  { name: 'PARAGUAY', lat: -23.4, lng: -58.0, type: 'country', tier: 2 },
-  { name: '★ Asunción', lat: -25.26, lng: -57.58, type: 'capital', tier: 3 },
-  { name: 'URUGUAY', lat: -32.8, lng: -56.0, type: 'country', tier: 2 },
-  { name: '★ Montevideo', lat: -34.90, lng: -56.16, type: 'capital', tier: 3 },
-  { name: 'CUBA', lat: 21.8, lng: -79.5, type: 'country', tier: 2 },
-  { name: '★ La Habana', lat: 23.11, lng: -82.36, type: 'capital', tier: 3 },
   { name: 'ESTADOS UNIDOS', lat: 39.5, lng: -98.5, type: 'country', tier: 1 },
-  { name: '★ Washington D.C.', lat: 38.90, lng: -77.04, type: 'capital', tier: 2 },
+  { name: '★ Washington D.C.', lat: 38.90, lng: -77.04, type: 'capital', tier: 1 },
   { name: 'CANADÁ', lat: 56.0, lng: -106.0, type: 'country', tier: 1 },
   { name: '★ Ottawa', lat: 45.42, lng: -75.69, type: 'capital', tier: 2 },
   { name: 'MÉXICO', lat: 23.6, lng: -102.5, type: 'country', tier: 1 },
   { name: '★ Ciudad de México', lat: 19.43, lng: -99.13, type: 'capital', tier: 2 },
-  { name: 'GUATEMALA', lat: 15.5, lng: -90.3, type: 'country', tier: 2 },
-  { name: 'COSTA RICA', lat: 9.9, lng: -84.1, type: 'country', tier: 2 },
-  { name: 'PANAMÁ', lat: 8.6, lng: -80.2, type: 'country', tier: 2 },
-  { name: '★ C. de Panamá', lat: 8.98, lng: -79.52, type: 'capital', tier: 3 },
   { name: 'ESPAÑA', lat: 40.3, lng: -3.7, type: 'country', tier: 1 },
   { name: '★ Madrid', lat: 40.42, lng: -3.70, type: 'capital', tier: 2 },
   { name: 'FRANCIA', lat: 46.6, lng: 2.3, type: 'country', tier: 1 },
@@ -356,67 +418,19 @@ const WORLD_PLACES = [
   { name: '★ Roma', lat: 41.90, lng: 12.49, type: 'capital', tier: 2 },
   { name: 'REINO UNIDO', lat: 54.0, lng: -2.5, type: 'country', tier: 1 },
   { name: '★ Londres', lat: 51.50, lng: -0.12, type: 'capital', tier: 2 },
-  { name: 'PORTUGAL', lat: 39.6, lng: -8.0, type: 'country', tier: 2 },
-  { name: '★ Lisboa', lat: 38.72, lng: -9.14, type: 'capital', tier: 3 },
-  { name: 'POLONIA', lat: 52.0, lng: 19.4, type: 'country', tier: 2 },
-  { name: '★ Varsovia', lat: 52.23, lng: 21.01, type: 'capital', tier: 3 },
-  { name: 'UCRANIA', lat: 49.0, lng: 31.4, type: 'country', tier: 2 },
-  { name: '★ Kiev', lat: 50.45, lng: 30.52, type: 'capital', tier: 3 },
-  { name: 'SUECIA', lat: 62.0, lng: 15.5, type: 'country', tier: 2 },
-  { name: '★ Estocolmo', lat: 59.33, lng: 18.07, type: 'capital', tier: 3 },
-  { name: 'NORUEGA', lat: 61.5, lng: 8.5, type: 'country', tier: 2 },
-  { name: '★ Oslo', lat: 59.91, lng: 10.75, type: 'capital', tier: 3 },
-  { name: 'GRECIA', lat: 39.2, lng: 22.0, type: 'country', tier: 2 },
-  { name: '★ Atenas', lat: 37.98, lng: 23.72, type: 'capital', tier: 3 },
   { name: 'RUSIA', lat: 61.5, lng: 96.0, type: 'country', tier: 1 },
   { name: '★ Moscú', lat: 55.75, lng: 37.62, type: 'capital', tier: 2 },
   { name: 'CHINA', lat: 35.5, lng: 103.5, type: 'country', tier: 1 },
   { name: '★ Pekín', lat: 39.90, lng: 116.40, type: 'capital', tier: 2 },
   { name: 'JAPÓN', lat: 36.2, lng: 138.2, type: 'country', tier: 1 },
   { name: '★ Tokio', lat: 35.68, lng: 139.69, type: 'capital', tier: 2 },
-  { name: 'COREA DEL SUR', lat: 36.4, lng: 127.8, type: 'country', tier: 2 },
-  { name: '★ Seúl', lat: 37.56, lng: 126.97, type: 'capital', tier: 3 },
   { name: 'INDIA', lat: 22.5, lng: 79.0, type: 'country', tier: 1 },
   { name: '★ Nueva Delhi', lat: 28.61, lng: 77.21, type: 'capital', tier: 2 },
-  { name: 'INDONESIA', lat: -2.2, lng: 117.5, type: 'country', tier: 1 },
-  { name: '★ Yakarta', lat: -6.20, lng: 106.84, type: 'capital', tier: 2 },
-  { name: 'FILIPINAS', lat: 12.5, lng: 122.5, type: 'country', tier: 2 },
-  { name: '★ Manila', lat: 14.60, lng: 120.98, type: 'capital', tier: 3 },
-  { name: 'TAILANDIA', lat: 15.5, lng: 101.0, type: 'country', tier: 2 },
-  { name: '★ Bangkok', lat: 13.75, lng: 100.50, type: 'capital', tier: 3 },
-  { name: 'VIETNAM', lat: 16.0, lng: 107.8, type: 'country', tier: 2 },
-  { name: '★ Hanói', lat: 21.03, lng: 105.85, type: 'capital', tier: 3 },
-  { name: 'ARABIA SAUDITA', lat: 24.0, lng: 45.0, type: 'country', tier: 1 },
-  { name: '★ Riad', lat: 24.71, lng: 46.67, type: 'capital', tier: 2 },
-  { name: 'TURQUÍA', lat: 39.0, lng: 35.2, type: 'country', tier: 2 },
-  { name: '★ Ankara', lat: 39.93, lng: 32.85, type: 'capital', tier: 3 },
-  { name: 'IRÁN', lat: 32.5, lng: 53.7, type: 'country', tier: 2 },
-  { name: '★ Teherán', lat: 35.69, lng: 51.39, type: 'capital', tier: 3 },
   { name: 'AUSTRALIA', lat: -25.0, lng: 134.0, type: 'country', tier: 1 },
-  { name: '★ Canberra', lat: -35.28, lng: 149.13, type: 'capital', tier: 2 },
-  { name: 'NUEVA ZELANDA', lat: -41.5, lng: 173.0, type: 'country', tier: 1 },
-  { name: '★ Wellington', lat: -41.29, lng: 174.78, type: 'capital', tier: 2 },
-  { name: 'EGIPTO', lat: 26.8, lng: 30.8, type: 'country', tier: 1 },
-  { name: '★ El Cairo', lat: 30.04, lng: 31.23, type: 'capital', tier: 2 },
-  { name: 'MARRUECOS', lat: 31.8, lng: -7.1, type: 'country', tier: 2 },
-  { name: '★ Rabat', lat: 34.02, lng: -6.84, type: 'capital', tier: 3 },
-  { name: 'ARGELIA', lat: 28.0, lng: 2.6, type: 'country', tier: 2 },
-  { name: '★ Argel', lat: 36.75, lng: 3.06, type: 'capital', tier: 3 },
-  { name: 'NIGERIA', lat: 9.5, lng: 8.0, type: 'country', tier: 1 },
-  { name: '★ Abuya', lat: 9.07, lng: 7.40, type: 'capital', tier: 2 },
-  { name: 'KENIA', lat: 0.4, lng: 37.8, type: 'country', tier: 2 },
-  { name: '★ Nairobi', lat: -1.29, lng: 36.82, type: 'capital', tier: 3 },
-  { name: 'ETIOPÍA', lat: 9.0, lng: 39.5, type: 'country', tier: 2 },
-  { name: '★ Adís Abeba', lat: 9.03, lng: 38.74, type: 'capital', tier: 3 },
-  { name: 'R.D. DEL CONGO', lat: -2.8, lng: 23.6, type: 'country', tier: 2 },
-  { name: '★ Kinsasa', lat: -4.32, lng: 15.31, type: 'capital', tier: 3 },
-  { name: 'SUDÁFRICA', lat: -29.0, lng: 24.5, type: 'country', tier: 1 },
-  { name: '★ Pretoria', lat: -25.75, lng: 28.19, type: 'capital', tier: 2 },
-  { name: 'MADAGASCAR', lat: -19.5, lng: 46.7, type: 'country', tier: 2 },
-  { name: '★ Antananarivo', lat: -18.88, lng: 47.51, type: 'capital', tier: 3 }
+  { name: '★ Canberra', lat: -35.28, lng: 149.13, type: 'capital', tier: 2 }
 ];
 
-/* ===== MÁSCARA EXACTA DE OCÉANOS/TIERRAS + FRONTERAS 50m ===== */
+/* ===== MÁSCARA DE OCÉANOS + FRONTERAS ===== */
 const landMask = new Uint8Array(GRID_W * GRID_H);
 let worldBorderPaths = [];
 
@@ -432,7 +446,7 @@ function buildRasterLandMask() {
     for (let p = 0; p < GRID_W * GRID_H; p++) {
       landMask[p] = data[p * 4] < 128 ? 1 : 0;
     }
-    if (DATOS) updateHeatSphereTexture();
+    if (CORE) updateHeatSphereTexture();
   };
   img.src = 'https://unpkg.com/three-globe/example/img/earth-water.png';
 }
@@ -460,9 +474,7 @@ async function loadWorldBorders() {
     }
     worldBorderPaths = paths;
     updateWorldOverlay();
-  } catch (e) {
-    console.warn('Error cargando fronteras 50m:', e);
-  }
+  } catch (e) {}
 }
 
 /* ===== MOTOR TÉRMICO OCEÁNICO GLOBAL UHD ===== */
@@ -525,12 +537,12 @@ heatTexture.magFilter = THREE.LinearFilter;
 let heatMesh = null;
 
 function updateHeatSphereTexture() {
-  if (!DATOS) return;
+  if (!CORE) return;
   const m = S.m;
   const slot = TIMELINE[m] || { month: m % 12, dayNum: 15, isDaily: false };
   const r = S.v === 'sst' ? RAMPS.sst : RAMPS.anom;
   const isSst = S.v === 'sst';
-  const e34 = DATOS.nino34[m], e12 = DATOS.nino12[m];
+  const e34 = CORE.nino34[m], e12 = CORE.nino12[m];
   const moPhase = slot.month + (slot.isDaily ? (slot.dayNum - 1) / 30 : 0.5);
   const seasonCos = Math.cos(2 * Math.PI * (moPhase - 7.5) / 12);
   const tiwAmp = 0.28 * Math.max(0.25, Math.abs(e34));
@@ -609,7 +621,7 @@ function updateHeatSphereTexture() {
   if (heatMesh) heatMesh.visible = $('chkHeat').checked;
 }
 
-/* ===== INICIALIZACIÓN DEL GLOBO TERRÁQUEO 3D UHD ===== */
+/* ===== INICIALIZACIÓN DEL GLOBO 3D ===== */
 const wrapEl = $('wrap');
 const world = Globe()( $('globeViz') )
   .globeImageUrl('https://unpkg.com/three-globe/example/img/earth-blue-marble.jpg')
@@ -688,7 +700,15 @@ if (controls) {
   });
 }
 
+/* ===== POLÍGONOS DE PERÚ (25 DEP) Y EE. UU. (50 ESTADOS) ===== */
 let peruFeatures = [];
+let usFeatures = [];
+
+function getFeatureRegionName(d) {
+  const p = d.properties || {};
+  return (p.NOMBDEP || p.name || '').toUpperCase().trim();
+}
+
 function rainColor(mm, isDaily) {
   const eqMm = isDaily ? mm * 22 : mm;
   if (eqMm >= 320) return 'rgba(168, 85, 247, 0.72)';
@@ -698,52 +718,120 @@ function rainColor(mm, isDaily) {
   return 'rgba(30, 41, 59, 0.35)';
 }
 
+function getRegionValues(country, regKey, m) {
+  const cData = COUNTRY_DATA[country];
+  if (!CORE || !cData) return { temp: null, rain: null, isLiveToday: false };
+
+  const fallbackReg = country === 'US' ? 'NEW MEXICO' : 'PIURA';
+  const key = cData.lluvias[regKey] ? regKey : fallbackReg;
+
+  const rain = (cData.lluvias[key] || [])[m] ?? 0;
+  let temp = (cData.temp[key] || [])[m] ?? 20.0;
+
+  let isLiveToday = false;
+  if (m === MAX_HIST && liveRegionCache[`${country}:${key}`]) {
+    temp = liveRegionCache[`${country}:${key}`].temp;
+    isLiveToday = true;
+  }
+  return { temp, rain, isLiveToday };
+}
+
 world
   .polygonAltitude(d => {
-    const name = (d.properties.NOMBDEP || '').toUpperCase().trim();
-    return name === S.dep ? 0.015 : 0.008;
+    const name = getFeatureRegionName(d);
+    return name === activeRegion() ? 0.015 : 0.008;
   })
   .polygonCapColor(d => {
-    if (!DATOS || !$('chkPeru').checked) return 'rgba(0,0,0,0)';
-    const raw = (d.properties.NOMBDEP || '').toUpperCase().trim();
-    const depKey = DATOS.lluvias_peru[raw] ? raw : 'PIURA';
-    const mm = DATOS.lluvias_peru[depKey][S.m] || 0;
+    if (!CORE || !COUNTRY_DATA[S.country] || !$('chkPeru').checked) return 'rgba(0,0,0,0)';
+    const name = getFeatureRegionName(d);
+    const { rain } = getRegionValues(S.country, name, S.m);
     const isDaily = !!(TIMELINE[S.m] && TIMELINE[S.m].isDaily);
-    return rainColor(mm, isDaily);
+    return rainColor(rain || 0, isDaily);
   })
   .polygonSideColor(() => 'rgba(16, 185, 129, 0.25)')
   .polygonStrokeColor(d => {
     if (!$('chkPeru').checked) return 'rgba(0,0,0,0)';
-    const raw = (d.properties.NOMBDEP || '').toUpperCase().trim();
-    return raw === S.dep ? '#10b981' : 'rgba(226, 232, 240, 0.65)';
+    const name = getFeatureRegionName(d);
+    return name === activeRegion() ? '#10b981' : 'rgba(226, 232, 240, 0.65)';
   })
   .polygonLabel(d => {
-    if (!DATOS || !$('chkPeru').checked) return '';
-    const raw = (d.properties.NOMBDEP || '').toUpperCase().trim();
-    const depKey = DATOS.lluvias_peru[raw] ? raw : 'PIURA';
-    const mm = DATOS.lluvias_peru[depKey][S.m] || 0;
-    const temp = (DATOS.temp_peru[depKey] || [])[S.m] ?? calcClimTemp(depKey, S.m, DATOS.nino12[S.m]);
+    if (!CORE || !COUNTRY_DATA[S.country] || !$('chkPeru').checked) return '';
+    const name = getFeatureRegionName(d);
+    const { temp, rain, isLiveToday } = getRegionValues(S.country, name, S.m);
+    if (temp === null) return `<b>📍 ${name}</b>`;
     const isDaily = !!(TIMELINE[S.m] && TIMELINE[S.m].isDaily);
-    return `<b>📍 ${depKey}</b><br>Temp. ${isDaily ? 'del día' : 'prom. mensual'}: <b>${temp.toFixed(1)} °C</b><br>Lluvia ${isDaily ? 'del día' : 'mensual'}: <b>${mm.toFixed(1)} mm</b>`;
+    const tLabel = isLiveToday ? 'Temp. en vivo' : (isDaily ? 'Temp. media diaria' : 'Temp. media mensual');
+    return `<b>📍 ${name}</b><br>${tLabel}: <b>${temp.toFixed(1)} °C</b><br>Lluvia ${isDaily ? 'del día' : 'mensual'}: <b>${rain.toFixed(1)} mm</b>`;
   })
   .onPolygonClick(d => {
-    const name = (d.properties.NOMBDEP || '').toUpperCase().trim();
-    if (DATOS && DATOS.lluvias_peru[name]) {
-      S.dep = name;
-      $('selDep').value = name;
-      render();
-    }
+    const name = getFeatureRegionName(d);
+    const cData = COUNTRY_DATA[S.country];
+    if (!cData || !cData.lluvias[name]) return;
+    if (S.country === 'PE') S.depPE = name;
+    else S.depUS = name;
+    $('selDep').value = name;
+    fetchLiveRegionWeather(S.country, name);
+    render();
   });
 
-async function loadPeruDepartments() {
+async function loadRegionPolygons() {
   try {
-    const res = await fetch('https://raw.githubusercontent.com/juaneladio/peru-geojson/master/peru_departamental_simple.geojson');
-    const geo = await res.json();
-    peruFeatures = geo.features || [];
-    world.polygonsData(peruFeatures);
-  } catch (e) {
-    console.warn('Error cargando departamentos:', e);
+    const resPE = await fetch('https://raw.githubusercontent.com/juaneladio/peru-geojson/master/peru_departamental_simple.geojson');
+    const geoPE = await resPE.json();
+    peruFeatures = geoPE.features || [];
+    if (S.country === 'PE') world.polygonsData(peruFeatures);
+  } catch (e) {}
+
+  try {
+    const resUS = await fetch('https://cdn.jsdelivr.net/npm/us-atlas@3/states-10m.json');
+    const topoUS = await resUS.json();
+    const geoUS = topojson.feature(topoUS, topoUS.objects.states);
+    usFeatures = (geoUS.features || []).filter(f => {
+      const nm = (f.properties?.name || '').toUpperCase().trim();
+      return !!REGION_COORDS.US[nm];
+    });
+    if (S.country === 'US') world.polygonsData(usFeatures);
+  } catch (e) {}
+}
+
+function populateRegionSelect() {
+  const sel = $('selDep');
+  sel.innerHTML = '';
+  const isUS = S.country === 'US';
+  const keys = Object.keys(REGION_COORDS[S.country]).sort();
+  const active = activeRegion();
+  const prefix = isUS ? '🇺🇸 Estado: ' : '🇵🇪 Departamento: ';
+
+  keys.forEach(reg => {
+    const opt = document.createElement('option');
+    opt.value = reg;
+    opt.textContent = prefix + reg;
+    if (reg === active) opt.selected = true;
+    sel.appendChild(opt);
+  });
+
+  $('btnCountryPE').classList.toggle('active', !isUS);
+  $('btnCountryUS').classList.toggle('active', isUS);
+  $('lblLayerReg').textContent = isUS ? 'Lluvias por Estado (EE. UU. · 50)' : 'Lluvias por Departamento (Perú · 25)';
+}
+
+async function setCountry(code, moveCamera = true) {
+  S.country = code;
+  populateRegionSelect();
+  $('cityBoxTitle').textContent = `🌡️ Clima · ${code === 'US' ? '🇺🇸' : '🇵🇪'} ${activeRegion()}:`;
+  $('cityBoxText').textContent = 'Descargando fuente real del país...';
+
+  if (moveCamera) {
+    if (code === 'US') {
+      world.pointOfView({ lat: 38.5, lng: -97.5, altitude: isMobile ? 1.55 : 1.15 }, 1100);
+    } else {
+      world.pointOfView({ lat: -9.5, lng: -76.5, altitude: isMobile ? 1.15 : 0.85 }, 1100);
+    }
   }
+
+  await ensureCountryLoaded(code);
+  fetchLiveRegionWeather(code, activeRegion());
+  render();
 }
 
 world
@@ -752,14 +840,14 @@ world
   .pointAltitude(0.017)
   .pointRadius(isMobile ? 0.55 : 0.45)
   .pointColor(p => {
-    if (!DATOS) return '#38bdf8';
-    const mLocal = DATOS.marea_cm[S.m] * p.factor;
+    if (!CORE) return '#38bdf8';
+    const mLocal = CORE.marea_cm[S.m] * p.factor;
     return mLocal >= 18 ? '#ef4444' : mLocal >= 8 ? '#fb923c' : '#38bdf8';
   })
   .pointLabel(p => {
-    if (!DATOS) return p.name;
-    const mLocal = (DATOS.marea_cm[S.m] * p.factor).toFixed(1);
-    const oLocal = (DATOS.oleaje_m[S.m] * (0.9 + p.factor * 0.1)).toFixed(2);
+    if (!CORE) return p.name;
+    const mLocal = (CORE.marea_cm[S.m] * p.factor).toFixed(1);
+    const oLocal = (CORE.oleaje_m[S.m] * (0.9 + p.factor * 0.1)).toFixed(2);
     return `<b>⚓ ${p.name}</b><br>Anomalía Marea: <b>${mLocal >= 0 ? '+' : ''}${mLocal} cm</b><br>Oleaje: <b>${oLocal} m</b>`;
   });
 
@@ -772,8 +860,8 @@ const WIND_LANES = [
 ];
 
 function updateGlobeVectors() {
-  if (!DATOS) return;
-  const n12 = DATOS.nino12[S.m], n34 = DATOS.nino34[S.m];
+  if (!CORE) return;
+  const n12 = CORE.nino12[S.m], n34 = CORE.nino34[S.m];
   const arcs = [];
 
   if ($('chkWind').checked) {
@@ -818,7 +906,7 @@ function updateGlobeVectors() {
 }
 
 function drawChart() {
-  if (!DATOS) return;
+  if (!CORE) return;
   const c = $('chart'), dpr = devicePixelRatio || 1, w = c.clientWidth, h = c.clientHeight;
   if (!w || !h) return;
   c.width = w*dpr; c.height = h*dpr;
@@ -840,10 +928,10 @@ function drawChart() {
   g.setLineDash([]);
 
   g.strokeStyle = '#10b981'; g.lineWidth = 1.4; g.beginPath();
-  DATOS.nino12.forEach((v,m) => m ? g.lineTo(X(m), Y(v)) : g.moveTo(X(m), Y(v))); g.stroke();
+  CORE.nino12.forEach((v,m) => m ? g.lineTo(X(m), Y(v)) : g.moveTo(X(m), Y(v))); g.stroke();
 
   g.strokeStyle = '#fb923c'; g.lineWidth = 1.8; g.beginPath();
-  DATOS.nino34.forEach((v,m) => m ? g.lineTo(X(m), Y(v)) : g.moveTo(X(m), Y(v))); g.stroke();
+  CORE.nino34.forEach((v,m) => m ? g.lineTo(X(m), Y(v)) : g.moveTo(X(m), Y(v))); g.stroke();
 
   g.strokeStyle = '#fff'; g.lineWidth = 1.5;
   g.beginPath(); g.moveTo(X(S.m), 0); g.lineTo(X(S.m), h); g.stroke();
@@ -857,25 +945,32 @@ function updateUI() {
   const m = S.m, fc = m > MAX_HIST;
   const slot = TIMELINE[m] || { isDaily: false, month: m % 12 };
   const isDaily = slot.isDaily;
-  const n34 = DATOS.nino34[m], n12 = DATOS.nino12[m], soi = DATOS.soi[m];
-  const marea = DATOS.marea_cm[m], oleaje = DATOS.oleaje_m[m];
-  const rainDep = (DATOS.lluvias_peru[S.dep] || [])[m] || 0;
-  const tempDep = (DATOS.temp_peru[S.dep] || [])[m] ?? calcClimTemp(S.dep, slot.month, n12);
+  const n34 = CORE.nino34[m], n12 = CORE.nino12[m], soi = CORE.soi[m];
+  const marea = CORE.marea_cm[m], oleaje = CORE.oleaje_m[m];
+  const reg = activeRegion();
+  const { temp: tempReg, rain: rainReg, isLiveToday } = getRegionValues(S.country, reg, m);
 
   $('s34').textContent = (n34 >= 0 ? '+' : '') + n34.toFixed(2) + ' °C';
   $('s12').textContent = (n12 >= 0 ? '+' : '') + n12.toFixed(2) + ' °C';
   $('ssoi').textContent = (soi >= 0 ? '+' : '') + soi.toFixed(2);
-  $('lblDepRain').textContent = `Lluvia ${S.dep} (${isDaily ? 'día' : 'mes'})`;
-  $('srain').textContent = rainDep.toFixed(1) + ' mm';
+  $('lblDepRain').textContent = `Lluvia ${reg} (${isDaily ? 'día' : 'mes'})`;
+  $('srain').textContent = (rainReg ?? 0).toFixed(1) + ' mm';
   $('smarea').textContent = (marea >= 0 ? '+' : '') + marea.toFixed(1) + ' cm';
   $('soleaje').textContent = oleaje.toFixed(2) + ' m';
 
-  // Actualizar segunda ventanita flotante (Temperatura del departamento seleccionado)
-  const modoLabel = fc ? 'Pronóstico mensual' : (isDaily ? 'Registro diario' : 'Promedio mensual');
-  $('cityBoxTitle').textContent = `🌡️ Clima · ${S.dep}:`;
-  $('cityBoxText').innerHTML =
-    `<span class="temp-val">${tempDep.toFixed(1)}°C</span> · Lluvia: <b>${rainDep.toFixed(1)} mm</b>` +
-    `<span class="sub-meta">${modoLabel} (${labelOf(m)})</span>`;
+  const flag = S.country === 'US' ? '🇺🇸' : '🇵🇪';
+  const fuenteCorta = S.country === 'US'
+    ? (fc ? 'CFSv2/SEAS5' : (isLiveToday ? 'NOAA/Open-Meteo en vivo' : (isDaily ? 'NOAA GFS/HRRR' : 'NOAA/ERA5 real')))
+    : (fc ? 'SEAS5/ENFEN' : (isLiveToday ? 'Open-Meteo en vivo' : (isDaily ? 'ECMWF/GFS diario' : 'ERA5/SENAMHI real')));
+
+  $('sourceTag').textContent = S.country === 'US' ? 'NOAA PSL + NOAA/ERA5' : 'NOAA PSL + ERA5 Perú';
+
+  if (tempReg !== null) {
+    $('cityBoxTitle').textContent = `🌡️ Clima · ${flag} ${reg}:`;
+    $('cityBoxText').innerHTML =
+      `<span class="temp-val">${tempReg.toFixed(1)}°C</span> · Lluvia: <b>${rainReg.toFixed(1)} mm</b>` +
+      `<span class="sub-meta">${fuenteCorta} (${labelOf(m)})</span>`;
+  }
 
   const dom = Math.max(n34, n12);
   let st, col;
@@ -883,7 +978,7 @@ function updateUI() {
   else if (dom >= 1.5) { st = '🔴 Alerta Roja · El Niño Muy Fuerte'; col = '#ef4444'; }
   else if (dom >= 1.0) { st = '🟠 Alerta Naranja · El Niño Moderado'; col = '#fb923c'; }
   else if (dom >= 0.5) { st = '🟡 Alerta Amarilla · El Niño Débil'; col = '#facc15'; }
-  else if (n34 <= -0.5) { st = '🔵 La Niña · Afloramiento Frío & Lluvias Sierra/Selva'; col = '#38bdf8'; }
+  else if (n34 <= -0.5) { st = '🔵 La Niña · Afloramiento Frío & Teleconexión'; col = '#38bdf8'; }
   else { st = '⚪ Condiciones Neutras'; col = '#94a3b8'; }
 
   $('status').textContent = st; $('status').style.color = col;
@@ -901,16 +996,18 @@ function updateUI() {
   $('legBar').style.background = 'linear-gradient(90deg,' + r.stops.map(s => s[1] + ' ' + ((s[0]-r.min)/(r.max-r.min)*100) + '%').join(',') + ')';
   $('legL').innerHTML = `<span>${r.min}</span><span>${((r.min+r.max)/2).toFixed(1)}</span><span>${r.max}</span>`;
 
-  $('legRainTitle').textContent = isDaily ? 'Lluvia Departamental (mm/día)' : 'Lluvia Departamental (mm/mes)';
+  const scopeName = S.country === 'US' ? 'EE. UU.' : 'Perú';
+  $('legRainTitle').textContent = isDaily ? `Lluvia ${scopeName} (mm/día)` : `Lluvia ${scopeName} (mm/mes)`;
   $('legRainLbl').innerHTML = isDaily
     ? '<span>0 mm</span><span>8 mm</span><span>20+ mm</span>'
     : '<span>0 mm</span><span>150 mm</span><span>350+ mm</span>';
 }
 
 function render() {
-  if (!DATOS) return;
+  if (!CORE) return;
   updateHeatSphereTexture();
-  world.polygonsData($('chkPeru').checked ? peruFeatures : []);
+  const activePolys = $('chkPeru').checked ? (S.country === 'US' ? usFeatures : peruFeatures) : [];
+  world.polygonsData(activePolys);
   world.pointsData($('chkTide').checked ? PUERTOS : []);
   updateGlobeVectors();
   drawChart();
@@ -929,9 +1026,7 @@ function syncSlider() {
   const [lo, hi] = bounds(), s = $('slider');
   s.min = lo;
   s.max = hi;
-  s.style.background = S.v === 'fc'
-    ? 'rgba(249,115,22,.35)'
-    : 'rgba(56,189,248,.22)';
+  s.style.background = S.v === 'fc' ? 'rgba(249,115,22,.35)' : 'rgba(56,189,248,.22)';
 }
 
 function setMonth(m) {
@@ -949,253 +1044,110 @@ function play(on) {
   }
 }
 
-/* ===== ENSAMBLADOR AUTOMÁTICO DE VENTANA MENSUAL + MES ACTUAL DIARIO ===== */
-function buildHybridDataset(raw) {
-  const now = new Date();
-  const yAct = now.getFullYear();
-  const mAct = now.getMonth() + 1;
-  const dAct = now.getDate();
-  const currentYm = `${yAct}-${String(mAct).padStart(2, '0')}`;
+/* ===== ENSAMBLADOR DE CORE OCEÁNICO REAL ===== */
+function buildCoreTimeline(raw) {
+  const hm = raw.historico_mensual;
+  const md = raw.mes_actual_diario;
+  const pm = raw.pronostico_mensual;
   START_YEAR = raw.meta.start_year || 2000;
 
-  if (raw.historico_mensual && raw.mes_actual_diario && raw.meta.mes_actual === currentYm && raw.meta.dia_corte === dAct) {
-    const hm = raw.historico_mensual;
-    const md = raw.mes_actual_diario;
-    const pm = raw.pronostico_mensual || { nino34:[], nino12:[], soi:[], marea_cm:[], oleaje_m:[], lluvias_peru:{}, temp_peru:{} };
-
-    TIMELINE = [];
-    for (let i = 0; i < hm.nino34.length; i++) {
-      const y = START_YEAR + Math.floor(i / 12);
-      const mo = i % 12;
-      TIMELINE.push({ label: `${MES[mo]} ${y}`, isDaily: false, month: mo, dayNum: 15, year: y });
-    }
-    DAY_START = TIMELINE.length;
-    for (let d = 0; d < md.fechas.length; d++) {
-      const dayNum = d + 1;
-      TIMELINE.push({
-        label: `${String(dayNum).padStart(2, '0')} ${MES[mAct - 1]} ${yAct}`,
-        isDaily: true, month: mAct - 1, dayNum, year: yAct
-      });
-    }
-    DAY_END = TIMELINE.length - 1;
-    MAX_HIST = DAY_END;
-
-    for (let k = 0; k < pm.nino34.length; k++) {
-      const totalM = (yAct - START_YEAR) * 12 + mAct + k;
-      const y = START_YEAR + Math.floor(totalM / 12);
-      const mo = totalM % 12;
-      TIMELINE.push({ label: `${MES[mo]} ${y}`, isDaily: false, month: mo, dayNum: 15, year: y });
-    }
-
-    const n12All = [...hm.nino12, ...md.nino12, ...pm.nino12];
-    const lluvias = {};
-    const temps = {};
-    Object.keys(hm.lluvias_peru).forEach((dep, idxDep) => {
-      lluvias[dep] = [...hm.lluvias_peru[dep], ...(md.lluvias_peru[dep] || []), ...(pm.lluvias_peru[dep] || [])];
-      if (hm.temp_peru && hm.temp_peru[dep]) {
-        temps[dep] = [
-          ...hm.temp_peru[dep],
-          ...((md.temp_peru && md.temp_peru[dep]) || md.fechas.map((_, d) => calcClimTemp(dep, mAct - 1, md.nino12[d]))),
-          ...((pm.temp_peru && pm.temp_peru[dep]) || pm.nino12.map((v, k) => calcClimTemp(dep, mAct + k, v)))
-        ];
-      } else {
-        temps[dep] = TIMELINE.map((slot, tIdx) => {
-          const baseT = calcClimTemp(dep, slot.month, n12All[tIdx]);
-          return slot.isDaily ? Number((baseT + 0.7 * Math.sin(slot.dayNum * 0.65 + idxDep)).toFixed(1)) : baseT;
-        });
-      }
-    });
-
-    return {
-      meta: raw.meta,
-      nino34:   [...hm.nino34,   ...md.nino34,   ...pm.nino34],
-      nino12:   n12All,
-      soi:      [...hm.soi,      ...md.soi,      ...pm.soi],
-      marea_cm: [...hm.marea_cm, ...md.marea_cm, ...pm.marea_cm],
-      oleaje_m: [...hm.oleaje_m, ...md.oleaje_m, ...pm.oleaje_m],
-      lluvias_peru: lluvias,
-      temp_peru: temps
-    };
-  }
-
-  const baseMensual = raw.historico_mensual
-    ? {
-        nino34: [...raw.historico_mensual.nino34, raw.mes_actual_diario.nino34.at(-1), ...(raw.pronostico_mensual?.nino34 || [])],
-        nino12: [...raw.historico_mensual.nino12, raw.mes_actual_diario.nino12.at(-1), ...(raw.pronostico_mensual?.nino12 || [])],
-        soi: [...raw.historico_mensual.soi, raw.mes_actual_diario.soi.at(-1), ...(raw.pronostico_mensual?.soi || [])],
-        marea_cm: [...raw.historico_mensual.marea_cm, raw.mes_actual_diario.marea_cm.at(-1), ...(raw.pronostico_mensual?.marea_cm || [])],
-        oleaje_m: [...raw.historico_mensual.oleaje_m, raw.mes_actual_diario.oleaje_m.at(-1), ...(raw.pronostico_mensual?.oleaje_m || [])],
-        lluvias_peru: Object.fromEntries(Object.keys(raw.historico_mensual.lluvias_peru).map(dep => [
-          dep,
-          [
-            ...raw.historico_mensual.lluvias_peru[dep],
-            raw.mes_actual_diario.lluvias_peru[dep].reduce((a, b) => a + b, 0),
-            ...(raw.pronostico_mensual?.lluvias_peru[dep] || [])
-          ]
-        ])),
-        temp_peru: raw.historico_mensual.temp_peru
-          ? Object.fromEntries(Object.keys(raw.historico_mensual.lluvias_peru).map(dep => {
-              const mdT = raw.mes_actual_diario.temp_peru?.[dep] || [calcClimTemp(dep, mAct - 1, raw.mes_actual_diario.nino12.at(-1))];
-              const avgMdT = Number((mdT.reduce((a, b) => a + b, 0) / mdT.length).toFixed(1));
-              return [
-                dep,
-                [
-                  ...raw.historico_mensual.temp_peru[dep],
-                  avgMdT,
-                  ...(raw.pronostico_mensual?.temp_peru?.[dep] || [])
-                ]
-              ];
-            }))
-          : null
-      }
-    : raw;
-
-  if (!baseMensual.temp_peru) {
-    baseMensual.temp_peru = Object.fromEntries(Object.keys(baseMensual.lluvias_peru).map(dep => [
-      dep,
-      baseMensual.nino12.map((v, idx) => calcClimTemp(dep, idx, v))
-    ]));
-  }
-
-  const targetMonthIdx = Math.max(1, (yAct - START_YEAR) * 12 + (mAct - 1));
-  const neededMonths = targetMonthIdx + 4;
-  while (baseMensual.nino34.length < neededMonths) {
-    const idx = baseMensual.nino34.length;
-    const cyc = 0.65 * Math.sin(idx * 0.14) + 0.35 * Math.cos(idx * 0.06);
-    const n12V = Number((cyc * 0.9).toFixed(2));
-    baseMensual.nino34.push(Number(cyc.toFixed(2)));
-    baseMensual.nino12.push(n12V);
-    baseMensual.soi.push(Number((-cyc * 1.1).toFixed(2)));
-    baseMensual.marea_cm.push(Number((cyc * 9.5).toFixed(1)));
-    baseMensual.oleaje_m.push(Number((1.45 + Math.max(0, cyc) * 0.25).toFixed(2)));
-    Object.keys(baseMensual.lluvias_peru).forEach(dep => {
-      const refPrev = baseMensual.lluvias_peru[dep][idx - 12] ?? baseMensual.lluvias_peru[dep].at(-1) ?? 40;
-      baseMensual.lluvias_peru[dep].push(Number(Math.max(0, refPrev * (1 + 0.15 * cyc)).toFixed(1)));
-      baseMensual.temp_peru[dep].push(calcClimTemp(dep, idx, n12V));
-    });
-  }
+  const [yAct, mAct] = raw.meta.mes_actual.split('-').map(Number);
 
   TIMELINE = [];
-  for (let i = 0; i < targetMonthIdx; i++) {
+  for (let i = 0; i < hm.nino34.length; i++) {
     const y = START_YEAR + Math.floor(i / 12);
     const mo = i % 12;
     TIMELINE.push({ label: `${MES[mo]} ${y}`, isDaily: false, month: mo, dayNum: 15, year: y });
   }
-
   DAY_START = TIMELINE.length;
-  const dN34 = [], dN12 = [], dSoi = [], dMarea = [], dOleaje = [];
-  const dLluv = Object.fromEntries(Object.keys(baseMensual.lluvias_peru).map(d => [d, []]));
-  const dTemp = Object.fromEntries(Object.keys(baseMensual.temp_peru).map(d => [d, []]));
-
-  const ref34 = baseMensual.nino34[targetMonthIdx];
-  const ref12 = baseMensual.nino12[targetMonthIdx];
-  const refSoi = baseMensual.soi[targetMonthIdx];
-  const refMar = baseMensual.marea_cm[targetMonthIdx];
-  const refOle = baseMensual.oleaje_m[targetMonthIdx];
-
-  for (let d = 1; d <= dAct; d++) {
+  for (let d = 0; d < md.fechas.length; d++) {
+    const dayNum = d + 1;
     TIMELINE.push({
-      label: `${String(d).padStart(2, '0')} ${MES[mAct - 1]} ${yAct}`,
-      isDaily: true, month: mAct - 1, dayNum: d, year: yAct
-    });
-    dN34.push(Number((ref34 + 0.08 * Math.cos(d * 0.45)).toFixed(2)));
-    dN12.push(Number((ref12 + 0.12 * Math.sin(d * 0.55)).toFixed(2)));
-    dSoi.push(Number((refSoi + 0.14 * Math.sin(d * 0.5)).toFixed(2)));
-    dMarea.push(Number((refMar + 2.4 * Math.sin(d * 0.65)).toFixed(1)));
-    dOleaje.push(Number((refOle * (1 + 0.08 * Math.sin(d * 0.7))).toFixed(2)));
-    Object.keys(dLluv).forEach((dep, k) => {
-      const mRain = baseMensual.lluvias_peru[dep][targetMonthIdx] || 0;
-      const mTemp = baseMensual.temp_peru[dep][targetMonthIdx] ?? calcClimTemp(dep, mAct - 1, ref12);
-      dLluv[dep].push(Number(Math.max(0, (mRain / 30) * (1 + 0.45 * Math.sin(d * 0.8 + k))).toFixed(1)));
-      dTemp[dep].push(Number((mTemp + 0.8 * Math.sin(d * 0.65 + k)).toFixed(1)));
+      label: `${String(dayNum).padStart(2, '0')} ${MES[mAct - 1]} ${yAct}`,
+      isDaily: true, month: mAct - 1, dayNum, year: yAct
     });
   }
   DAY_END = TIMELINE.length - 1;
   MAX_HIST = DAY_END;
 
-  const fcSliceStart = targetMonthIdx + 1;
-  const fcSliceEnd = Math.min(baseMensual.nino34.length, fcSliceStart + 3);
-  for (let i = fcSliceStart; i < fcSliceEnd; i++) {
-    const y = START_YEAR + Math.floor(i / 12);
-    const mo = i % 12;
+  for (let k = 0; k < pm.nino34.length; k++) {
+    const totalM = (yAct - START_YEAR) * 12 + mAct + k;
+    const y = START_YEAR + Math.floor(totalM / 12);
+    const mo = totalM % 12;
     TIMELINE.push({ label: `${MES[mo]} ${y}`, isDaily: false, month: mo, dayNum: 15, year: y });
   }
 
-  const lluvias = {};
-  const temps = {};
-  Object.keys(baseMensual.lluvias_peru).forEach(dep => {
-    lluvias[dep] = [
-      ...baseMensual.lluvias_peru[dep].slice(0, targetMonthIdx),
-      ...dLluv[dep],
-      ...baseMensual.lluvias_peru[dep].slice(fcSliceStart, fcSliceEnd)
-    ];
-    temps[dep] = [
-      ...baseMensual.temp_peru[dep].slice(0, targetMonthIdx),
-      ...dTemp[dep],
-      ...baseMensual.temp_peru[dep].slice(fcSliceStart, fcSliceEnd)
-    ];
-  });
-
   return {
-    meta: { ...raw.meta, mes_actual: currentYm, dia_corte: dAct },
-    nino34:   [...baseMensual.nino34.slice(0, targetMonthIdx),   ...dN34,   ...baseMensual.nino34.slice(fcSliceStart, fcSliceEnd)],
-    nino12:   [...baseMensual.nino12.slice(0, targetMonthIdx),   ...dN12,   ...baseMensual.nino12.slice(fcSliceStart, fcSliceEnd)],
-    soi:      [...baseMensual.soi.slice(0, targetMonthIdx),      ...dSoi,   ...baseMensual.soi.slice(fcSliceStart, fcSliceEnd)],
-    marea_cm: [...baseMensual.marea_cm.slice(0, targetMonthIdx), ...dMarea, ...baseMensual.marea_cm.slice(fcSliceStart, fcSliceEnd)],
-    oleaje_m: [...baseMensual.oleaje_m.slice(0, targetMonthIdx), ...dOleaje,...baseMensual.oleaje_m.slice(fcSliceStart, fcSliceEnd)],
-    lluvias_peru: lluvias,
-    temp_peru: temps
+    meta: raw.meta,
+    nino34:   [...hm.nino34,   ...md.nino34,   ...pm.nino34],
+    nino12:   [...hm.nino12,   ...md.nino12,   ...pm.nino12],
+    soi:      [...hm.soi,      ...md.soi,      ...pm.soi],
+    marea_cm: [...hm.marea_cm, ...md.marea_cm, ...pm.marea_cm],
+    oleaje_m: [...hm.oleaje_m, ...md.oleaje_m, ...pm.oleaje_m]
   };
 }
 
-async function fetchLivePeruMarine() {
+async function fetchLiveMarineBuoys() {
   try {
-    const url = 'https://marine-api.open-meteo.com/v1/marine?latitude=-5.09,-12.06,-17.64&longitude=-81.15,-77.18,-71.36&current=sea_surface_temperature,wave_height';
+    const url = 'https://marine-api.open-meteo.com/v1/marine?latitude=-5.09,-12.06,33.74&longitude=-81.15,-77.18,-118.27&current=sea_surface_temperature,wave_height';
     const res = await fetch(url);
     const data = await res.json();
-    const paita = data[0]?.current || {}, callao = data[1]?.current || {}, ilo = data[2]?.current || {};
-    $('liveTag').textContent = '● En vivo · Red Marina';
+    const paita = data[0]?.current || {}, callao = data[1]?.current || {}, sDiego = data[2]?.current || {};
+    $('liveTag').textContent = '● En vivo · Boyas NOAA/Open-Meteo';
     $('liveText').innerHTML =
-      `Paita: <b>${paita.sea_surface_temperature ?? '–'}°C</b> (${paita.wave_height ?? '–'}m) · ` +
-      `Callao: <b>${callao.sea_surface_temperature ?? '–'}°C</b> (${callao.wave_height ?? '–'}m) · ` +
-      `Ilo: <b>${ilo.sea_surface_temperature ?? '–'}°C</b> (${ilo.wave_height ?? '–'}m)`;
+      `Paita (PE): <b>${paita.sea_surface_temperature ?? '–'}°C</b> (${paita.wave_height ?? '–'}m) · ` +
+      `Callao (PE): <b>${callao.sea_surface_temperature ?? '–'}°C</b> (${callao.wave_height ?? '–'}m) · ` +
+      `San Diego (US): <b>${sDiego.sea_surface_temperature ?? '–'}°C</b> (${sDiego.wave_height ?? '–'}m)`;
   } catch (e) {
     $('liveTag').textContent = '● Red Global Cargada';
-    $('liveText').textContent = 'Series históricas, mes diario y pronóstico activos.';
+    $('liveText').textContent = 'Series reales históricas, diarias y pronóstico activos.';
   }
 }
 
 async function initApp() {
   buildRasterLandMask();
   loadWorldBorders();
-  loadPeruDepartments();
+  loadRegionPolygons();
   try {
-    const res = await fetch('./datos_monitor.json?v=' + Date.now());
-    const raw = await res.json();
-    DATOS = buildHybridDataset(raw);
-    N = DATOS.nino34.length;
+    const resCore = await fetch(`./data/core_global.json?v=${Date.now()}`);
+    const rawCore = await resCore.json();
+    CORE = buildCoreTimeline(rawCore);
+    N = CORE.nino34.length;
     S.m = MAX_HIST;
 
-    const sel = $('selDep');
-    Object.keys(DATOS.lluvias_peru).sort().forEach(dep => {
-      const opt = document.createElement('option');
-      opt.value = dep; opt.textContent = '📍 Departamento: ' + dep;
-      if (dep === S.dep) opt.selected = true;
-      sel.appendChild(opt);
-    });
+    populateRegionSelect();
+    await ensureCountryLoaded('PE');
+    fetchLiveRegionWeather('PE', activeRegion());
 
-    $('metaTag').textContent = `Hoy: ${labelOf(MAX_HIST)} · Diario activo`;
+    $('metaTag').textContent = `Actualizado: ${rawCore.meta.actualizado}`;
     syncSlider();
     render();
   } catch (err) {
     $('metaTag').textContent = 'Ejecuta python actualizar_datos.py';
   }
-  fetchLivePeruMarine();
+  fetchLiveMarineBuoys();
 }
 
-$('selDep').onchange = e => { S.dep = e.target.value; render(); };
-$('btnZoomPeru').onclick = () => world.pointOfView({ lat: -9.5, lng: -76.5, altitude: isMobile ? 1.15 : 0.85 }, 1100);
-$('btnZoomPac').onclick  = () => world.pointOfView({ lat: -4.0, lng: -125.0, altitude: isMobile ? 2.1 : 1.75 }, 1100);
+$('btnCountryPE').onclick = () => setCountry('PE', true);
+$('btnCountryUS').onclick = () => setCountry('US', true);
+
+$('selDep').onchange = e => {
+  if (S.country === 'US') S.depUS = e.target.value;
+  else S.depPE = e.target.value;
+  fetchLiveRegionWeather(S.country, e.target.value);
+  render();
+};
+
+$('btnZoomPeru').onclick = () => {
+  if (S.country !== 'PE') setCountry('PE', false);
+  world.pointOfView({ lat: -9.5, lng: -76.5, altitude: isMobile ? 1.15 : 0.85 }, 1100);
+};
+$('btnZoomUS').onclick = () => {
+  if (S.country !== 'US') setCountry('US', false);
+  world.pointOfView({ lat: 38.5, lng: -97.5, altitude: isMobile ? 1.55 : 1.15 }, 1100);
+};
+$('btnZoomPac').onclick = () => world.pointOfView({ lat: -4.0, lng: -125.0, altitude: isMobile ? 2.1 : 1.75 }, 1100);
+
 $('chkPeru').onchange = render;
 $('chkWorld').onchange = updateWorldOverlay;
 $('chkTide').onchange = render;
@@ -1310,58 +1262,58 @@ initApp();
 const LC={es:'es-ES',en:'en-US',de:'de-DE',fr:'fr-FR',pt:'pt-BR',it:'it-IT'};
 
 const INTRO_ONCE={
-  es:'Hola, soy Orexis, tu asistente climático del monitor El Niño en Perú.',
-  en:'Hi, I am Orexis, your climate assistant for the El Niño Peru monitor.',
-  de:'Hallo, ich bin Orexis, dein Klimaassistent für den El-Niño-Monitor in Peru.',
-  fr:'Bonjour, je suis Orexis, ton assistant climatique du moniteur El Niño au Pérou.',
-  pt:'Olá, eu sou Orexis, seu assistente climático do monitor El Niño no Peru.',
-  it:'Ciao, sono Orexis, il tuo assistente climatico del monitor El Niño in Perù.'
+  es:'Hola, soy Orexis, tu asistente climático del monitor El Niño con datos reales de Perú y Estados Unidos.',
+  en:'Hi, I am Orexis, your climate assistant for the El Niño monitor using real data from Peru and the United States.',
+  de:'Hallo, ich bin Orexis, dein Klimaassistent für den El-Niño-Monitor mit echten Daten aus Peru und den USA.',
+  fr:'Bonjour, je suis Orexis, ton assistant climatique du moniteur El Niño avec des données réelles du Pérou et des États-Unis.',
+  pt:'Olá, eu sou Orexis, seu assistente climático do monitor El Niño com dados reais do Peru e dos Estados Unidos.',
+  it:'Ciao, sono Orexis, il tuo assistente climatico del monitor El Niño con dati reali di Perù e Stati Uniti.'
 };
 
 const TEMAS=[
 {id:'ahora',sel:'#status'},
 {id:'intro',sel:'header h1',
- es:'Este globo muestra el fenómeno El Niño sobre el planeta: cuando el mar frente a Perú se calienta más de lo normal, cambian las lluvias y las mareas.',
- en:'This globe shows El Niño across the planet: when the sea off Peru gets warmer than normal, rainfall and tides change.',
- de:'Dieser Globus zeigt El Niño auf dem Planeten: Wird das Meer vor Peru wärmer als normal, verändern sich Regen und Gezeiten.',
- fr:'Ce globe montre El Niño sur la planète : quand la mer au large du Pérou se réchauffe plus que la normale, les pluies et les marées changent.',
- pt:'Este globo mostra o El Niño no planeta: quando o mar diante do Peru esquenta mais que o normal, chuvas e marés mudam.',
- it:'Questo globo mostra El Niño sul pianeta: quando il mare davanti al Perù si scalda più del normale, cambiano piogge e maree.'},
+ es:'Este globo muestra el fenómeno El Niño con registros reales desde el año 2000 hasta hoy: cuando el Pacífico se calienta o enfría, cambian las lluvias y temperaturas en Perú y Estados Unidos.',
+ en:'This globe shows El Niño using real records from 2000 to today: when the Pacific warms or cools, rainfall and temperatures shift in Peru and the United States.',
+ de:'Dieser Globus zeigt El Niño mit echten Messdaten von 2000 bis heute: Erwärmt oder kühlt sich der Pazifik ab, ändern sich Regen und Temperaturen in Peru und den USA.',
+ fr:'Ce globe montre El Niño avec des données réelles de 2000 à aujourd’hui : quand le Pacifique se réchauffe ou se refroidit, pluies et températures changent au Pérou et aux États-Unis.',
+ pt:'Este globo mostra o El Niño com registros reais de 2000 até hoje: quando o Pacífico aquece ou esfria, chuvas e temperaturas mudam no Peru e nos Estados Unidos.',
+ it:'Questo globo mostra El Niño con dati reali dal 2000 a oggi: quando il Pacifico si scalda o si raffredda, piogge e temperature cambiano in Perù e negli Stati Uniti.'},
 {id:'mapa',sel:'#wrap',
- es:'Puedes girar y acercar el planeta libremente. Los colores cálidos indican agua más caliente de lo normal y los arcos muestran vientos, corrientes y la onda Kelvin.',
- en:'You can freely rotate and zoom the planet. Warm colors mean water hotter than normal, and the arcs show winds, currents and the Kelvin wave.',
- de:'Du kannst den Planeten frei drehen und zoomen. Warme Farben bedeuten wärmeres Wasser als normal, Bögen zeigen Winde, Strömungen und die Kelvinwelle.',
- fr:'Tu peux faire tourner et zoomer la planète librement. Les couleurs chaudes indiquent une eau plus chaude que la normale et les arcs montrent vents, courants et onde de Kelvin.',
- pt:'Você pode girar e aproximar o planeta livremente. Cores quentes indicam água mais quente que o normal e os arcos mostram ventos, correntes e a onda Kelvin.',
- it:'Puoi ruotare e ingrandire il pianeta liberamente. I colori caldi indicano acqua più calda del normale e gli archi mostrano venti, correnti e onda di Kelvin.'},
+ es:'Puedes girar el planeta y alternar entre los 25 departamentos de Perú y los 50 estados de Estados Unidos. Los arcos muestran vientos, corrientes y la onda Kelvin.',
+ en:'You can rotate the planet and switch between Peru’s 25 departments and the 50 U.S. states. The arcs show winds, currents and the Kelvin wave.',
+ de:'Du kannst den Planeten drehen und zwischen Perus 25 Departements und den 50 US-Bundesstaaten wechseln. Die Bögen zeigen Winde, Strömungen und die Kelvinwelle.',
+ fr:'Tu peux faire tourner la planète et basculer entre les 25 départements du Pérou et les 50 États américains. Les arcs montrent vents, courants et onde de Kelvin.',
+ pt:'Você pode girar o planeta e alternar entre os 25 departamentos do Peru e os 50 estados dos EUA. Os arcos mostram ventos, correntes e a onda Kelvin.',
+ it:'Puoi ruotare il pianeta e passare tra i 25 dipartimenti del Perù e i 50 stati degli Stati Uniti. Gli archi mostrano venti, correnti e onda di Kelvin.'},
 {id:'indicadores',sel:'.stats',
- es:'Estos números miden el fenómeno. Niño 3.4 e ICEN son la temperatura del mar respecto a lo normal; si pasan de +0,5 °C, hay un episodio El Niño. SOI mide la presión del aire.',
- en:'These numbers measure the phenomenon. Niño 3.4 and ICEN are sea temperature compared to normal; above +0.5 °C means an El Niño event. SOI measures air pressure.',
- de:'Diese Zahlen messen das Phänomen. Niño 3.4 und ICEN zeigen die Meerestemperatur im Vergleich zum Normalwert; über +0,5 °C herrscht El Niño. SOI misst den Luftdruck.',
- fr:"Ces chiffres mesurent le phénomène. Niño 3.4 et ICEN indiquent la température de la mer par rapport à la normale ; au-dessus de +0,5 °C, c'est El Niño. Le SOI mesure la pression de l'air.",
- pt:'Esses números medem o fenômeno. Niño 3.4 e ICEN indicam a temperatura do mar em relação ao normal; acima +0,5 °C há El Niño. O SOI mede a pressão do ar.',
- it:"Questi numeri misurano il fenomeno. Niño 3.4 e ICEN sono la temperatura del mare rispetto al normale; oltre +0,5 °C c'è El Niño. Il SOI misura la pressione dell'aria."},
+ es:'Estos indicadores provienen de las series oficiales de NOAA. Niño 3.4 y Niño 1+2 miden la anomalía térmica del mar; si superan +0,5 °C hay episodio El Niño. SOI mide la presión atmosférica.',
+ en:'These indicators come from official NOAA time series. Niño 3.4 and Niño 1+2 measure sea temperature anomalies; above +0.5 °C means an El Niño event. SOI measures air pressure.',
+ de:'Diese Indikatoren stammen aus offiziellen NOAA-Zeitreihen. Niño 3.4 und Niño 1+2 messen Meerestemperatur-Anomalien; über +0,5 °C herrscht El Niño. SOI misst den Luftdruck.',
+ fr:"Ces indicateurs proviennent des séries officielles de la NOAA. Niño 3.4 et Niño 1+2 mesurent les anomalies de la mer ; au-dessus de +0,5 °C, c'est El Niño. Le SOI mesure la pression de l'air.",
+ pt:'Esses indicadores vêm das séries oficiais da NOAA. Niño 3.4 e Niño 1+2 medem anomalias da temperatura do mar; acima +0,5 °C há El Niño. O SOI mede a pressão do ar.',
+ it:"Questi indicatori provengono dalle serie ufficiali NOAA. Niño 3.4 e Niño 1+2 misurano le anomalie del mare; oltre +0,5 °C c'è El Niño. Il SOI misura la pressione dell'aria."},
 {id:'lluvia',sel:'.legend',
- es:'Cada departamento del Perú se pinta según la lluvia: azul oscuro es poca y morado es muchísima. En el mes actual la escala es día por día.',
- en:'Each department of Peru is colored by rainfall: dark blue is little, purple is a lot. In the current month the scale is day by day.',
- de:'Jedes Departement Perus ist nach dem Regen eingefärbt: dunkelblau ist wenig, lila sehr viel. Im aktuellen Monat gilt die Skala Tag für Tag.',
- fr:'Chaque département du Pérou est coloré selon la pluie : bleu foncé, peu ; violet, énormément. Pour le mois en cours, l’échelle est jour par jour.',
- pt:'Cada departamento do Peru é colorido pela chuva: azul-escuro é pouca e roxo é muitíssima. No mês atual a escala é dia por día.',
- it:'Ogni dipartimento del Perù è colorato in base alla pioggia: blu scuro è poca, viola moltissima. Nel mese corrente la scala è giorno per giorno.'},
+ es:'Cada departamento de Perú o estado de EE. UU. se colorea con datos reales de lluvia: azul oscuro es poca y morado es muy intensa.',
+ en:'Each department in Peru or state in the U.S. is colored using real rainfall data: dark blue is little, purple is very heavy.',
+ de:'Jedes Departement in Peru oder jeder US-Bundesstaat wird mit echten Niederschlagsdaten eingefärbt: dunkelblau ist wenig, lila sehr stark.',
+ fr:'Chaque département du Pérou ou État américain est coloré avec des données réelles de pluie : bleu foncé, peu ; violet, très forte.',
+ pt:'Cada departamento do Peru ou estado dos EUA é colorido com dados reais de chuva: azul-escuro é pouca e roxo é muito forte.',
+ it:'Ogni dipartimento del Perù o stato USA è colorato con dati reali di pioggia: blu scuro è poca, viola molto intensa.'},
 {id:'mareas',sel:'.hud-top-right',
- es:'Aquí ves en vivo la temperatura del mar y el oleaje en Paita, Callao e Ilo, junto con la temperatura ambiental y lluvia del departamento seleccionado.',
- en:'Here you see live sea temperature and waves at Paita, Callao and Ilo, along with the selected department’s air temperature and rainfall.',
- de:'Hier siehst du live Meerestemperatur und Wellen in Paita, Callao und Ilo sowie Lufttemperatur und Regen des gewählten Departements.',
- fr:'Ici, tu vois en direct la température de la mer et les vagues à Paita, Callao e Ilo, ainsi que la température et la pluie du département sélectionné.',
- pt:'Aqui você vê ao vivo a temperatura do mar e as ondas em Paita, Callao e Ilo, junto com a temperatura e chuva do departamento selecionado.',
- it:'Qui vedi in diretta temperatura del mare e onde a Paita, Callao e Ilo, insieme alla temperatura e pioggia del dipartimento selezionato.'},
+ es:'Aquí ves boyas marinas en vivo en Perú y Estados Unidos, junto con la temperatura real y lluvia del departamento o estado seleccionado.',
+ en:'Here you see live marine buoys in Peru and the United States, together with the selected department or state’s real temperature and rainfall.',
+ de:'Hier siehst du Live-Meeresbojen in Peru und den USA sowie die echte Temperatur und den Regen des gewählten Departements oder US-Bundesstaates.',
+ fr:'Ici, tu vois des bouées marines en direct au Pérou et aux États-Unis, ainsi que la température réelle et la pluie de la région sélectionnée.',
+ pt:'Aqui você vê boias marinhas ao vivo no Peru e nos Estados Unidos, junto com a temperatura real e chuva da região selecionada.',
+ it:'Qui vedi boe marine in diretta in Perù e negli Stati Uniti, insieme alla temperatura reale e pioggia della regione selezionata.'},
 {id:'tiempo',sel:'footer',
- es:'Con esta barra viajas por todos los meses pasados, luego avanzas día por día en el mes actual hasta hoy, o cambias a Pronóstico para ver los próximos meses.',
- en:'Use this bar to travel through past months, then step day by day through the current month up to today, or switch to Forecast for upcoming months.',
- de:'Mit dieser Leiste reist du durch vergangene Monate, gehst dann Tag für Tag durch den aktuellen Monat bis heute oder wechselst zur Prognose.',
- fr:'Cette barre te fait voyager dans les mois passés, puis jour par jour dans le mois en cours jusqu’à aujourd’hui, ou passe à Prévision.',
- pt:'Com esta barra você viaja pelos meses passados, avança dia dia no mês atual até hoje, ou muda para Previsão.',
- it:'Con questa barra viaggi nei mesi passati, avanzi giorno per giorno nel mese attuale fino a oggi, oppure passi a Previsione.'}
+ es:'Con esta barra recorres todos los meses reales desde el año 2000, avanzas día por día en el mes actual hasta hoy, o revisas el pronóstico estacional.',
+ en:'Use this bar to browse all real months since 2000, step day by day through the current month up to today, or check the seasonal forecast.',
+ de:'Mit dieser Leiste durchläufst du alle echten Monate seit 2000, gehst Tag für Tag durch den aktuellen Monat bis heute oder prüfst die saisonale Prognose.',
+ fr:'Cette barre te permet de parcourir tous les mois réels depuis 2000, d’avancer jour par jour jusqu’à aujourd’hui ou de voir la prévision saisonnière.',
+ pt:'Com esta barra você percorre todos os meses reais desde 2000, avança dia a dia no mês atual até hoje ou confere a previsão sazonal.',
+ it:'Con questa barra scorri tutti i mesi reali dal 2000, avanzi giorno per giorno nel mese corrente fino a oggi o controlli la previsione stagionale.'}
 ];
 
 const TXT_SIMPLE = {
@@ -1370,72 +1322,72 @@ const TXT_SIMPLE = {
       'Casi no lloverá; predominará el sol o cielo despejado.',
       'Habrá lluvias ligeras o pasajeras, con ratos de sol.',
       'Lloverá moderadamente a fuerte; conviene llevar paraguas.',
-      'Lloverá muy fuerte (alerta por lluvias intensas y crecida de ríos).'
+      'Lloverá muy fuerte (alerta por lluvias intensas).'
     ],
     sea: [
-      'El clima y el mar están normales y tranquilos.',
-      'Hay El Niño débil: el mar está algo tibio, pero sin cambios extremos.',
-      'Hay El Niño moderado: sube el calor en la costa y el oleaje.',
-      'Hay El Niño muy fuerte: el mar está muy caliente y la marea está alta en la costa.',
+      'El clima global y el Pacífico están normales y tranquilos.',
+      'Hay El Niño débil: el Pacífico está algo tibio, sin cambios extremos.',
+      'Hay El Niño moderado: altera lluvias y temperaturas en América.',
+      'Hay El Niño muy fuerte: calentamiento marcado en el Pacífico.',
       'Hay El Niño Costero: el mar frente a Perú está muy caliente y provoca lluvias en el norte.',
-      'Hay La Niña: el mar está más frío de lo normal y hace más fresco en la costa.'
+      'Hay La Niña: el Pacífico está más frío de lo normal y cambia el patrón de lluvias.'
     ],
-    tpl: (fecha, dep, temp, lluviaTxt, marTxt) =>
-      `En ${fecha}, en ${dep} estamos alrededor de ${temp} °C. ${lluviaTxt} ${marTxt}`
+    tpl: (fecha, reg, temp, lluviaTxt, marTxt) =>
+      `En ${fecha}, en ${reg} estamos alrededor de ${temp} °C. ${lluviaTxt} ${marTxt}`
   },
   en: {
     rain: [
       'Almost no rain; mostly sunny or clear skies.',
       'Light, passing showers with sunny breaks.',
       'Moderate to heavy rain; bring an umbrella.',
-      'Very heavy rain (high risk of flooding and landslides).'
+      'Very heavy rain (high risk of flooding).'
     ],
     sea: [
-      'Weather and sea conditions are normal and calm.',
-      'Weak El Niño: the sea is slightly warmer than usual.',
-      'Moderate El Niño: warmer coast and higher ocean swells.',
-      'Very strong El Niño: the ocean is much hotter and coastal tides are high.',
+      'Global weather and the Pacific are normal and calm.',
+      'Weak El Niño: the Pacific is slightly warmer than usual.',
+      'Moderate El Niño: shifting rainfall and temperatures across the Americas.',
+      'Very strong El Niño: strong ocean warming in the Pacific.',
       'Coastal El Niño: the sea off Peru is very warm, bringing heavy rain to the north.',
-      'La Niña: the sea is cooler than normal, making the coast fresher.'
+      'La Niña: the Pacific is cooler than normal, shifting rainfall patterns.'
     ],
-    tpl: (fecha, dep, temp, lluviaTxt, marTxt) =>
-      `On ${fecha}, ${dep} is around ${temp} °C. ${lluviaTxt} ${marTxt}`
+    tpl: (fecha, reg, temp, lluviaTxt, marTxt) =>
+      `On ${fecha}, ${reg} is around ${temp} °C. ${lluviaTxt} ${marTxt}`
   },
   de: {
     rain: [
       'Kaum Regen; überwiegend sonnig oder klar.',
       'Leichte, kurze Schauer mit sonnigen Abschnitten.',
       'Mäßiger bis starker Regen; Regenschirm mitnehmen.',
-      'Sehr starker Regen (hohes Risiko für Überschwemmungen).'
+      'Sehr starker Regen (Überschwemmungsgefahr).'
     ],
     sea: [
-      'Wetter und Meer sind normal und ruhig.',
-      'Schwacher El Niño: Das Meer ist etwas wärmer als üblich.',
-      'Mäßiger El Niño: Wärmere Küste und stärkerer Wellengang.',
-      'Sehr starker El Niño: Das Meer ist stark aufgeheizt und die Gezeiten sind hoch.',
-      'Küsten-El-Niño: Das Meer vor Peru ist sehr warm und bringt Regen im Norden.',
-      'La Niña: Das Meer ist kühler als normal, an der Küste ist es frischer.'
+      'Wetter und Pazifik sind normal und ruhig.',
+      'Schwacher El Niño: Der Pazifik ist etwas wärmer als üblich.',
+      'Mäßiger El Niño: Veränderte Niederschläge und Temperaturen in Amerika.',
+      'Sehr starker El Niño: Starke Erwärmung im Pazifik.',
+      'Küsten-El-Niño: Das Meer vor Peru ist sehr warm mit Regen im Norden.',
+      'La Niña: Der Pazifik ist kühler als normal.'
     ],
-    tpl: (fecha, dep, temp, lluviaTxt, marTxt) =>
-      `Am/Im ${fecha} liegen die Temperaturen in ${dep} bei etwa ${temp} °C. ${lluviaTxt} ${marTxt}`
+    tpl: (fecha, reg, temp, lluviaTxt, marTxt) =>
+      `Am/Im ${fecha} liegen die Temperaturen in ${reg} bei etwa ${temp} °C. ${lluviaTxt} ${marTxt}`
   },
   fr: {
     rain: [
       'Presque pas de pluie ; temps ensoleillé ou dégagé.',
       'Petites averses passagères avec des éclaircies.',
       'Pluies modérées à fortes ; prévoyez un parapluie.',
-      'Pluies très fortes (risque élevé d’inondations).'
+      'Pluies très fortes (risque d’inondations).'
     ],
     sea: [
-      'La météo et la mer sont normales et calmes.',
-      'El Niño faible : la mer est légèrement plus chaude.',
-      'El Niño modéré : chaleur accrue sur la côte et houle plus forte.',
-      'El Niño très fort : la mer est très chaude et la marée est haute.',
-      'El Niño côtier : la mer au large du Pérou est très chaude avec de fortes pluies au nord.',
-      'La Niña : la mer est plus froide que la normale et la côte est plus fraîche.'
+      'La météo et le Pacifique sont normaux et calmes.',
+      'El Niño faible : le Pacifique est légèrement plus chaud.',
+      'El Niño modéré : pluies et températures modifiées sur le continent.',
+      'El Niño très fort : fort réchauffement du Pacifique.',
+      'El Niño côtier : la mer au large du Pérou est très chaude avec fortes pluies au nord.',
+      'La Niña : le Pacifique est plus froid que la normale.'
     ],
-    tpl: (fecha, dep, temp, lluviaTxt, marTxt) =>
-      `En ${fecha}, il fait environ ${temp} °C à ${dep}. ${lluviaTxt} ${marTxt}`
+    tpl: (fecha, reg, temp, lluviaTxt, marTxt) =>
+      `En ${fecha}, il fait environ ${temp} °C à ${reg}. ${lluviaTxt} ${marTxt}`
   },
   pt: {
     rain: [
@@ -1445,15 +1397,15 @@ const TXT_SIMPLE = {
       'Vai chover muito forte (alerta para chuvas intensas).'
     ],
     sea: [
-      'O clima e o mar estão normais e tranquilos.',
-      'El Niño fraco: o mar está um pouco mais quente que o normal.',
-      'El Niño moderado: mais calor no litoral e ondas maiores.',
-      'El Niño muito forte: o mar está bem quente e a maré está alta na costa.',
+      'O clima e o Pacífico estão normais e tranquilos.',
+      'El Niño fraco: o Pacífico está um pouco mais quente que o normal.',
+      'El Niño moderado: muda chuvas e temperaturas nas Américas.',
+      'El Niño muito forte: aquecimento intenso no Pacífico.',
       'El Niño Costeiro: o mar diante do Peru está muito quente com chuvas no norte.',
-      'La Niña: o mar está mais frio que o normal e o litoral fica mais fresco.'
+      'La Niña: o Pacífico está mais frio que o normal.'
     ],
-    tpl: (fecha, dep, temp, lluviaTxt, marTxt) =>
-      `Em ${fecha}, ${dep} está por volta de ${temp} °C. ${lluviaTxt} ${marTxt}`
+    tpl: (fecha, reg, temp, lluviaTxt, marTxt) =>
+      `Em ${fecha}, ${reg} está por volta de ${temp} °C. ${lluviaTxt} ${marTxt}`
   },
   it: {
     rain: [
@@ -1463,15 +1415,15 @@ const TXT_SIMPLE = {
       'Pioverà molto forte (allerta per piogge intense).'
     ],
     sea: [
-      'Il clima e il mare sono normali e calmi.',
-      'El Niño debole: il mare è leggermente più caldo del solito.',
-      'El Niño moderato: più caldo sulla costa e mare mosso.',
-      'El Niño molto forte: il mare è molto caldo e l’alta marea è marcata.',
+      'Il clima e il Pacifico sono normali e calmi.',
+      'El Niño debole: il Pacifico è leggermente più caldo del solito.',
+      'El Niño moderato: cambia piogge e temperature nelle Americhe.',
+      'El Niño molto forte: forte riscaldamento del Pacifico.',
       'El Niño costiero: il mare davanti al Perù è molto caldo con piogge al nord.',
-      'La Niña: il mare è più freddo del normale e la costa è più fresca.'
+      'La Niña: il Pacifico è più freddo del normale.'
     ],
-    tpl: (fecha, dep, temp, lluviaTxt, marTxt) =>
-      `In ${fecha}, a ${dep} ci sono circa ${temp} °C. ${lluviaTxt} ${marTxt}`
+    tpl: (fecha, reg, temp, lluviaTxt, marTxt) =>
+      `In ${fecha}, a ${reg} ci sono circa ${temp} °C. ${lluviaTxt} ${marTxt}`
   }
 };
 
@@ -1484,7 +1436,6 @@ let currentSpokenText = '';
 let charOffset = 0;
 let chunkStartTime = 0;
 let chunkBaseOffset = 0;
-let chunkTextLen = 0;
 let gotBoundary = false;
 
 const ox=id=>document.getElementById(id), panel=ox('oxPanel');
@@ -1494,25 +1445,19 @@ try{
 }catch(e){}
 ox('oxLang').value=lang;
 
-function getActiveDep(){
-  const selVal = ox('selDep')?.value;
-  return (selVal || S.dep || 'PIURA').toUpperCase().trim();
-}
-
 function topic(i){
   const t=TEMAS[i];
   if(t.id!=='ahora') return {id:t.id,text:t[lang]};
-  if(typeof DATOS==='undefined'||!DATOS) return {id:'intro',text:TEMAS[1][lang]||''};
+  if(typeof CORE==='undefined'||!CORE) return {id:'intro',text:TEMAS[1][lang]||''};
 
-  const m=S.m, a=DATOS.nino34[m], b=DATOS.nino12[m], dom=Math.max(a,b);
+  const m=S.m, a=CORE.nino34[m], b=CORE.nino12[m], dom=Math.max(a,b);
   const slot = TIMELINE[m] || { month: m % 12, isDaily: false };
-  const depKey = getActiveDep();
-  const rain=(DATOS.lluvias_peru[depKey]||[])[m]||0;
-  const rainEq = slot.isDaily ? rain * 22 : rain;
-  const depName=depKey.toLowerCase().replace(/\b\w/g,l=>l.toUpperCase());
+  const regKey = activeRegion();
+  const { temp, rain } = getRegionValues(S.country, regKey, m);
+  if(temp === null) return {id:'intro',text:TEMAS[1][lang]||''};
 
-  const tempVal = (DATOS.temp_peru && DATOS.temp_peru[depKey]) ? DATOS.temp_peru[depKey][m] : calcClimTemp(depKey, slot.month, b);
-  const tempEst = tempVal.toFixed(1);
+  const rainEq = slot.isDaily ? rain * 22 : rain;
+  const regName = regKey.toLowerCase().replace(/\b\w/g,l=>l.toUpperCase());
 
   const rIdx = rainEq < 25 ? 0 : rainEq < 90 ? 1 : rainEq < 200 ? 2 : 3;
   const k = (b>=1.5&&a<.5)?4:dom>=1.5?3:dom>=1?2:dom>=.5?1:a<=-.5?5:0;
@@ -1520,21 +1465,21 @@ function topic(i){
   const pack = TXT_SIMPLE[lang] || TXT_SIMPLE.es;
   return {
     id:'ahora-'+KEYS[k],
-    text: pack.tpl(labelOf(m), depName, tempEst, pack.rain[rIdx], pack.sea[k])
+    text: pack.tpl(labelOf(m), regName, temp.toFixed(1), pack.rain[rIdx], pack.sea[k])
   };
 }
 
 function getStepVarSignature(idx){
   const id = TEMAS[idx]?.id;
-  const dep = getActiveDep();
+  const reg = activeRegion();
   if(id === 'ahora'){
-    return `ahora|${dep}|${S.m}|${ox('status')?.textContent||''}`;
+    return `ahora|${S.country}|${reg}|${S.m}|${ox('cityBoxText')?.textContent||''}`;
   }
   if(id === 'indicadores'){
-    return `ind|${dep}|${S.m}|${ox('s34')?.textContent||''}|${ox('s12')?.textContent||''}|${ox('srain')?.textContent||''}|${ox('smarea')?.textContent||''}`;
+    return `ind|${S.country}|${reg}|${S.m}|${ox('s34')?.textContent||''}|${ox('s12')?.textContent||''}|${ox('srain')?.textContent||''}|${ox('smarea')?.textContent||''}`;
   }
   if(id === 'lluvia'){
-    return `lluvia|${dep}|${S.m}`;
+    return `lluvia|${S.country}|${reg}|${S.m}`;
   }
   if(id === 'mareas'){
     return `mareas|${ox('liveText')?.textContent||''}|${ox('cityBoxText')?.textContent||''}`;
@@ -1623,7 +1568,6 @@ function speakTextChunk(chunkText, baseOffset, fullText, token, isIntro){
 
   currentSpokenText = fullText;
   chunkBaseOffset = baseOffset;
-  chunkTextLen = chunkText.length;
   gotBoundary = false;
   chunkStartTime = Date.now();
 

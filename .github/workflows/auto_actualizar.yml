@@ -1,8 +1,8 @@
-name: Actualizacion Automatica Monitor El Nino
+name: Actualizar Monitor El Niño (Fuentes Reales)
 
 on:
   schedule:
-    - cron: '0 12 * * *'
+    - cron: '0 13 * * *' # Todos los días a las 8:00 AM (Hora Perú / EST)
   workflow_dispatch:
 
 permissions:
@@ -20,17 +20,12 @@ jobs:
         with:
           python-version: '3.11'
 
-      - name: Instalar librerias necesarias
-        run: |
-          pip install requests pandas numpy
-
-      - name: Ejecutar script de actualizacion
-        run: |
-          python actualizar_datos.py
+      - name: Ejecutar actualización de datos reales
+        run: python actualizar_datos.py
 
       - name: Guardar cambios en GitHub
         run: |
           git config --local user.email "github-actions[bot]@users.noreply.github.com"
-          git config --local user.name "Monitor El Nino Bot"
-          git add datos_monitor.json peru_nacional_2000_2026.csv
-          git diff --quiet && git diff --staged --quiet || (git commit -m "Auto-actualizacion datos climaticos $(date -u +'%Y-%m-%d %H:%M UTC')" && git push)
+          git config --local user.name "Bot Climático NOAA/ERA5"
+          git add data/
+          git diff --quiet && git diff --staged --quiet || (git commit -m "Actualización automática de datos reales" && git push)
